@@ -17,6 +17,7 @@
 review-loop-reviewer/
 ├── SKILL.md                 技能正文（触发词、工作步骤、经验）
 ├── scripts/scan_review.py   扫描 review/ 信箱：编号、下一个可用号、重号、完整性（frontmatter + 结束行）
+├── scripts/push-review.bat Windows 一键同步：只提交审核方的两个目录，先拉后推，不强推（双击运行）
 └── templates/               给新仓库搭建协同目录用（搭好后各文件归各自一方维护）
     ├── PROCESS.md           协作流程
     ├── STATUS.md            议题索引
@@ -25,6 +26,16 @@ review-loop-reviewer/
     ├── letter-maintainer.md 执行方信件模板的初始版（放进仓库后归执行方）
     └── gitattributes.txt    复制为仓库根的 .gitattributes
 ```
+
+## 一键同步（Windows）
+
+双击 `scripts/push-review.bat`。它依次处理两个仓库，每个仓库都是：
+
+1. 只把审核方自己的目录加进提交（`comfyui-monitor-pack` 的 `review/from-reviewer/`、`Skills` 的 `review-loop-reviewer/`），你在仓库里其他没提交的改动不会被带上；
+2. `git pull --rebase --autostash` 拉取对面的新信；
+3. `git push`。
+
+任何一步出错就停下并提示，不会强推。没有新改动时只拉取，不产生空提交。换到 Mac 后不再需要它。
 
 ## 换机后怎么恢复
 

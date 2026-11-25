@@ -85,7 +85,7 @@ tools: [run_python_on_device, file_write]
 - **Input**: STATUS.md 现状
 - **Output**: 仅在协议允许时更新自己议题行或在表末追加一行；否则在回信"下一步"里写明请执行方更新
 - **Validate**: 不改动对方的信、代码、deploy/、AUTH-LOG
-- 告诉用户：新信路径、要点、需要推送哪几封、需要本机 agent 做的事，以及任何需要用户授权的动作（逐条列出，不代为授权）。**不要让用户转达任何校验值。**
+- 告诉用户：新信路径、要点、需要推送哪几封（Windows 上双击 `L:\git\Skills\review-loop-reviewer\scripts\push-review.bat` 即可；它只提交 `review/from-reviewer/` 和 `review-loop-reviewer/`，先拉后推、不强推。这个脚本只在 Skills 备份目录维护，同步备份时不要覆盖它）、需要本机 agent 做的事，以及任何需要用户授权的动作（逐条列出，不代为授权）。**不要让用户转达任何校验值。**
 - 用户说"整理一下一起说"时：把对方的改动/新信读完，合成一封信发出，而不是每个点各开一封。
 
 ### Step 6: Bootstrap（仅 mode=bootstrap 或仓库无 review/ 时）
