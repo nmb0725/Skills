@@ -1,17 +1,33 @@
 # agent-review-loop
 
-**这是"怎么搭这套协同机制"的技能，不是任何一方日常操作的技能。**
+**这是双 Agent 协同审核机制的「搭建技能 + 公共模板与脚本唯一真相源」。**
 
-三个参与方：远端规划/评审方、本机现场/执行方、用户（动生产/发布动作的唯一逐次授权人）。本技能讲这套 Git 信箱怎么从零建立——目录结构、编号规则、信件 frontmatter、状态表、授权台账、`PROCESS.md` 与两个写信模板（都在 `assets/` 里，可直接复制进新项目）。
+三套技能分工如下，互不越界：
 
-日常操作各走各的技能，不要混用：
-
-| 你想做的事 | 用哪个技能 | 谁维护 |
+| 你想做的事 | 用哪个技能 | 说明 |
 |---|---|---|
-| 给一个新仓库搭起 `review/` 往来目录、定协议 | `agent-review-loop`（本目录） | 本机 agent |
-| 本机这侧每天怎么读信、改代码、自测、交证据、写交付信、申请授权 | `review-loop-maintainer/` | 本机 agent |
-| 远端那侧怎么读信、审交付、出计划定判据、写回信 | `review-loop-reviewer/` | 远端审核方 agent |
+| 给新仓库搭建 `review/` 骨架、维护统一协议模板与脚本 | `agent-review-loop`（本目录） | 模板 (`assets/`) 与脚本 (`scripts/`) 的唯一源头 |
+| 审核方日常读信、审交付、定判据、写回信 | `review-loop-reviewer/` | 只写 `from-reviewer/` 新文件 |
+| 执行方日常读信、改代码、自测、交证据、刷索引、申请授权 | `review-loop-maintainer/` | 负责代码、`from-maintainer/`、`STATUS.md`、`AUTH-LOG.md` |
 
-两份共用规则仍然只写在每个项目仓库的 `review/PROCESS.md` 里，技能和 `assets/` 模板都只是**起点**；协议改了先改 `PROCESS.md`，再回头对齐模板，别把条文抄成第二处真相。
+## 目录结构
 
-首次用于 `comfyui-monitor-pack`（GitHub `nmb0725/comfyui-monitor-pack`，`review/` 目录）。
+```text
+agent-review-loop/
+├── SKILL.md                       搭建流程与硬边界
+├── README.md                      本说明
+├── assets/                        唯一标准模板（bootstrap 时复制到目标仓库）
+│   ├── PROCESS.md                 v3 通用协作流程与文件协议
+│   ├── STATUS.md                  往来索引模板（支持 sync_status.py 自动刷新）
+│   ├── AUTH-LOG.md                生产授权台账模板
+│   ├── letter-reviewer.md         审核方信件模板
+│   ├── letter-maintainer.md       执行方信件模板
+│   └── gitattributes.txt          review/** text eol=lf
+└── scripts/                       双端共用的确定性工具
+    ├── scan_review.py             信箱扫描、议题聚合、漂移检测与完整性校验
+    ├── sync_status.py             按 frontmatter 自动刷新 STATUS.md 索引表
+    ├── preflight_letter.py        发信前预检（编号/格式/结束行/密钥泄露/必填项）
+    └── verify_skills.py           跨技能脚本一致性校验与自动化测试套件
+```
+
+每个具体项目启用后，该项目的唯一协议真相是仓库自己的 `review/PROCESS.md`；模板只作为新项目起点。

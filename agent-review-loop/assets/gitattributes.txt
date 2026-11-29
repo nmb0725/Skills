@@ -1,0 +1,2 @@
+# 复制或追加到仓库根的 .gitattributes
+review/**  text eol=lf

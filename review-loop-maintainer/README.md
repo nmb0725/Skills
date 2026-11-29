@@ -1,9 +1,20 @@
-# review-loop-maintainer
+# review-loop-maintainer（双 Agent 协同审核 · 执行方专用）
 
-**这是本机执行方（维护方）的技能；审核方的技能在 `review-loop-reviewer/`，两边互不写入。**
+**本技能仅限现场与执行方（Maintainer）使用；审核方技能在 `review-loop-reviewer/`，两边互不写入。**
 
-用途：当你是在**现场这一侧**的 agent——能执行 shell/git、持有目标环境访问权——如何跟一个只能读写工作区、没有 shell 的远端审核方通过 Git 信箱协作。
+- 协议的**唯一真相**是目标项目仓库的 `review/PROCESS.md`；本技能只讲执行方怎么做，不复制协议。
+- 给新项目初始化 `review/` 骨架请用 `agent-review-loop/`；本技能假设目录已存在。
 
-- 协议的**唯一真相**是项目仓库里的 `review/PROCESS.md`。本技能只写"我怎么动手"，**不复制协议条文**；两边冲突时以 `PROCESS.md` 为准。
-- 要建立一套新的往来目录（还没有 `review/`）用 `agent-review-loop`；本技能假设目录已经存在。
-- 审核方怎么出计划、怎么定判据，不在本技能范围内。
+## 目录结构
+
+```text
+review-loop-maintainer/
+├── SKILL.md                            执行方通用工作流（v3）
+├── README.md                           本说明
+├── references/
+│   └── linux-systemd-testing.md        Linux / 远程机 / systemd 与并发对账避坑手册
+└── scripts/
+    ├── scan_review.py                  拉取后扫描校验来信、议题状态与漂移（同步自 agent-review-loop）
+    ├── preflight_letter.py             发信前预检：编号/格式/结束行/必填项/密钥泄露（同步自 agent-review-loop）
+    └── sync_status.py                  按 frontmatter 自动刷新 STATUS.md（同步自 agent-review-loop）
+```
