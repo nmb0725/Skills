@@ -16,5 +16,5 @@
    - 修改尚未告知用户的草稿时，使用 `file_write` 整份覆写，随后用设备内 Python 读回确认内容与末行结束标识。
 
 4. **推送拓扑**：
-   - 审核方写用户 PC 工作区 → 用户代推（运行 `scripts/push-review.bat "<repo_path>"` 或网页上传）→ 执行方在另一台机器 `git pull`。
+   - 审核方写用户 PC 工作区 → 用户代推（运行 `"<skill_dir>\scripts\push-review.bat" "<repo_path>"` 或拖拽项目文件夹到 `push-review.bat` 或网页上传；仅当确认 `<repo_path>` 已登记在 `push-repos.txt` 时才提示直接双击）→ 执行方在另一台机器 `git pull`。
    - 不做 git 操作，不在信里写"我将 push"；不要求用户代推时的 commit message 遵守格式。

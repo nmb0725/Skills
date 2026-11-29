@@ -24,7 +24,7 @@ description: 【仅限执行方使用】双 agent 信件协作中"现场与执�
 ## 一轮工作流
 
 ### Step 1: 拉取并扫描校验新信
-（以下脚本位于本技能 `<skill_dir>/scripts/`，不在目标项目仓库内。）
+（以下脚本位于 `<skill_dir>/scripts/`，即本 `SKILL.md` 所在目录，不在目标项目仓库内。）
 ```bash
 git pull
 python <skill_dir>/scripts/scan_review.py .

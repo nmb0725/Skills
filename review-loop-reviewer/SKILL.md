@@ -23,7 +23,7 @@ description: 【仅限审核方使用】以规划与评审方身份，按 review
 ## 一轮工作流
 
 ### Step 1: 扫描信箱与现状
-运行本技能随附的脚本 [scripts/scan_review.py](./scripts/scan_review.py)（位于本技能 `<skill_dir>/scripts/`，不在目标项目仓库内；只读，零第三方依赖）：
+运行本技能随附的脚本 [scripts/scan_review.py](./scripts/scan_review.py)（位于 `<skill_dir>/scripts/`，即本 `SKILL.md` 所在目录，不在目标项目仓库内；只读，零第三方依赖）：
 ```bash
 python <skill_dir>/scripts/scan_review.py <repo_path>
 ```
@@ -80,7 +80,10 @@ python <skill_dir>/scripts/scan_review.py <repo_path>
 ### Step 5: 交还球给用户与执行方
 向用户汇报简洁中文摘要，必须包含：
 1. 新信文件路径与核心结论（通过 / 有条件通过 / 退回，P0/P1 要点）；
-2. 需要推送的文件（Windows 上可运行 `<skill_dir>/scripts/push-review.bat "<repo_path>"` 或配置 `push-repos.txt` 后双击一键先 pull + 预检防撞号再只推 `review/from-reviewer/`）；
+2. **精准推送方式（绝不盲目让用户「双击 `push-review.bat`」）**：
+   - 直接给出带当前目标仓库绝对路径的命令（新项目零配置即用）：
+     `"<skill_dir>\scripts\push-review.bat" "<repo_path>"`（也可把 `<repo_path>` 文件夹直接拖到 `push-review.bat` 图标上，或无 `push-repos.txt` 时双击后拖入该文件夹回车）；
+   - **仅当你确认 `<skill_dir>/scripts/push-repos.txt` 存在且已登记 `<repo_path>`** 时，才可提示「直接双击 `push-review.bat`」；
 3. 下一步需要执行方做的事（含请执行方拉取后运行 `sync_status.py` 刷新 `STATUS.md`）；
 4. **逐条列出需要用户授权的生产动作**（不代为授权）；**不要让用户转达任何 sha256 哈希**。
 

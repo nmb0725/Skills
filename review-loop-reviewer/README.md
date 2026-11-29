@@ -27,11 +27,12 @@ review-loop-reviewer/
 
 ## 多项目同步（Windows）
 
-- **单项目命令行同步**：
+- **单项目精准同步（推荐，零配置适用任意新项目）**：
   ```bat
   scripts\push-review.bat "C:\git\your-project"
   ```
-- **多项目双击一键同步**：复制 `scripts/push-repos.txt.example` 为 `scripts/push-repos.txt`（已加入 `.gitignore`，不会随仓库提交），填入你正在审核的项目清单，双击 `scripts/push-review.bat` 即可逐个仓库执行「检查非 detached HEAD → 先 `pull --rebase --autostash` → 自动 `preflight_letter.py` 与重号检查 → 仅提交指定子目录 → `push`」。
+  也可以直接把目标项目文件夹**拖到 `scripts\push-review.bat` 图标上**，或在未配置 `push-repos.txt` 时双击 `push-review.bat` 按提示拖入/粘贴项目路径回车。
+- **固定多项目一键批量同步**：若长期固定维护某几个项目，可复制 `scripts/push-repos.txt.example` 为 `scripts/push-repos.txt`（已加入 `.gitignore`，不会随仓库提交），填入项目清单后双击 `scripts/push-review.bat`，即逐个仓库执行「检查非 detached HEAD → 先 `pull --rebase --autostash` → 自动 `preflight_letter.py` 与重号检查 → 仅提交指定子目录 → `push`」。未登记在 `push-repos.txt` 中的新项目请使用上面的单项目命令行或拖拽方式。
 
 ## 全局挂载（跨项目生效）
 

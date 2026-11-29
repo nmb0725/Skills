@@ -43,7 +43,7 @@ description: 让两个 AI agent 通过 Git 仓库往来信件协作——规划/
 3. **填掉 `review/PROCESS.md` 中三处 `【项目填写】`**，不留空占位符交付。
 4. 在目标仓库 `README.md` 加一行入口：
    `审核往来走 review/，规则见 review/PROCESS.md，索引见 review/STATUS.md。`
-5. 如需立即发起首轮审核，在 `review/from-maintainer/` 创建 `0001-request-<slug>.md`，运行本技能目录下的 `python <skill_dir>/scripts/preflight_letter.py <repo_path> review/from-maintainer/0001-request-<slug>.md` 检查通过后，用 `python <skill_dir>/scripts/sync_status.py <repo_path>` 刷新 `STATUS.md`，提交并推送。
+5. 如需立即发起首轮审核，在 `review/from-maintainer/` 创建 `0001-request-<slug>.md`，运行本技能目录下的 `python <skill_dir>/scripts/preflight_letter.py <repo_path> review/from-maintainer/0001-request-<slug>.md`（`<skill_dir>` 即本 `SKILL.md` 所在目录）检查通过后，用 `python <skill_dir>/scripts/sync_status.py <repo_path>` 刷新 `STATUS.md`，提交并推送。
 6. 通知对方只能靠用户转达（"对面回信了"），不把"文件已出现"当作对方已读。
 
 ## 配套公共脚本（位于 `<skill_dir>/scripts/`，不复制到目标仓库）

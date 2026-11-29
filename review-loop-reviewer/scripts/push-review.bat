@@ -4,13 +4,15 @@ chcp 65001 >nul 2>&1
 rem ============================================================
 rem push-review.bat  -  Reviewer-side multi-repo sync (Windows)
 rem
-rem Usage 1 (single repo via CLI):
+rem Usage 1 (single repo via CLI or drag-and-drop folder onto this .bat):
 rem   push-review.bat "C:\git\my-project"
 rem   push-review.bat "C:\git\my-project" "review/from-reviewer" "review: reviewer letters"
 rem
 rem Usage 2 (double-click, no args):
-rem   Reads repo list from push-repos.txt next to this script
-rem   Format per line: repo_path|subdir|commit_msg  (lines starting with # are ignored)
+rem   - If push-repos.txt exists next to this script, syncs every listed repo.
+rem     Format per line: repo_path|subdir|commit_msg  (lines starting with # are ignored)
+rem   - If push-repos.txt does NOT exist, prompts you to paste or drag-and-drop
+rem     a repo folder path to sync immediately.
 rem
 rem Safety:
 rem   1. Refuses detached HEAD.
@@ -50,19 +52,29 @@ rem --- let git use GitHub CLI login if available ---
 where gh >nul 2>&1
 if not errorlevel 1 gh auth setup-git >nul 2>&1
 
-rem --- Mode 1: CLI arguments provided ---
+rem --- Mode 1: CLI arguments (or drag-and-drop folder) provided ---
 if not "%~1"=="" (
   call :sync_entry "%~1" "%~2" "%~3"
   if errorlevel 1 goto :fail
   goto :ok
 )
 
-rem --- Mode 2: read push-repos.txt ---
+rem --- Mode 2: no args -> use push-repos.txt if present, else prompt interactively ---
 if not exist "%CONFIG_FILE%" (
-  echo [ERROR] No repo argument given and config file not found: %CONFIG_FILE%
-  echo         Copy push-repos.txt.example to push-repos.txt and list your repos,
-  echo         or run via CLI: push-review.bat "C:\git\your-repo"
-  goto :fail
+  echo.
+  echo [INFO] No push-repos.txt found at: %CONFIG_FILE%
+  echo        Tip: you can drag a project folder onto push-review.bat, or run:
+  echo             push-review.bat "C:\git\your-project"
+  echo.
+  set "INPUT_REPO="
+  set /p "INPUT_REPO=Paste or drag-and-drop repo folder path here (Enter to cancel): "
+  if not defined INPUT_REPO (
+    echo [CANCELLED] No repo path entered.
+    goto :fail
+  )
+  call :strip_quotes_and_sync
+  if errorlevel 1 goto :fail
+  goto :ok
 )
 
 set "SYNC_COUNT=0"
@@ -73,6 +85,11 @@ for /f "usebackq eol=# tokens=1,2,3 delims=|" %%A in ("%CONFIG_FILE%") do (
 
 if "%SYNC_COUNT%"=="0" (
   echo [WARN] No active repo entries found in %CONFIG_FILE%.
+) else (
+  echo.
+  echo [INFO] Synced %SYNC_COUNT% repo(s) listed in push-repos.txt.
+  echo        If your target project is not listed above, pass its path directly:
+  echo        push-review.bat "C:\git\your-project"
 )
 
 :ok
@@ -86,6 +103,11 @@ echo.
 echo [STOPPED] Nothing was force-pushed. Fix the problem above, then run again.
 if "%~1"=="" pause
 exit /b 1
+
+:strip_quotes_and_sync
+for /f "delims=" %%Q in ("%INPUT_REPO%") do set "CLEAN_REPO=%%~Q"
+call :sync_entry "%CLEAN_REPO%" "" ""
+exit /b %errorlevel%
 
 :process_config_line
 set "RAW_REPO=%~1"
