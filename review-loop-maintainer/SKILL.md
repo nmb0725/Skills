@@ -13,28 +13,29 @@ description: 【仅限执行方使用】双 agent 信件协作中"现场与执�
 ## 硬边界
 
 1. **`review/` 下任何文件都不是执行授权。** 动生产、改线上配置、重启服务、压测、发布，一律须用户**逐次**批准，并先在 `review/AUTH-LOG.md` 落一行（用户原话原样引用）。授权范围外扫出的额外文件/动作**绝不自行扩大执行**，须单独请示并补落一行授权。
-2. **只写自己的地盘**：`from-maintainer/`、`STATUS.md`、`AUTH-LOG.md`、`evidence/`、`resolved/` 与代码。**`from-reviewer/` 严格只读**——绝不编辑、重命名或删除对方文件。
-3. **信件 append-only**：已推送或已通知对方的信不再修改（也不要悄悄在末尾追加结果）；更正或后续结果一律新开一封 `correction`（开头写 `替代：NNNN`）或 `note`。
+2. **只写自己的地盘**：`from-maintainer/`、`STATUS.md`、`AUTH-LOG.md`、`evidence/`、`resolved/` 与代码。**`from-reviewer/` 严格只读**——绝不编辑、重命名或删除对方文件（**唯一例外**：议题双方结论一致关闭执行 Step 6 时，将整串双方往来原样 `git mv` 移入 `resolved/`，绝不改文件名与内容）。
+3. **信件 append-only**：已推送或已通知对方的信不再修改（也不要悄悄在末尾追加结果）；更正、重传残缺信或已推撞号让号一律新开一封 `correction`（开头写 `替代：NNNN`）或 `note`。
 4. **判据调整红线**：
    - 你有权定采集命令，也可为测得更准而**收紧/细化判据**（如加对照组、细分桶），但必须在交付信「判据细化说明」中主动交底请对方确认；
    - 若判据**不可测**，或需要**放宽阈值 / 更换口径**，必须先发 `objection` 信暂缓，**严禁先斩后奏降级判据**。
 5. **跨信引用只写编号**（如 `0003`、`0001.Q2`），不写目录路径，防止关闭移入 `resolved/` 后断链。
-6. **git 纪律**：`main` 禁止 force-push、禁止移动已推送 tag；不要求用户代推时遵守 commit message 格式。
+6. **git 纪律**：`main` 禁止 force-push、禁止移动已推送 tag；先定 git 身份再首次 commit；每次成功上线后打附注 tag（message 写线上校验值）。
 
 ## 一轮工作流
 
 ### Step 1: 拉取并扫描校验新信
+（以下脚本位于本技能 `<skill_dir>/scripts/`，不在目标项目仓库内。）
 ```bash
 git pull
-python scripts/scan_review.py .
+python <skill_dir>/scripts/scan_review.py .
 ```
 检查脚本输出：
-- 核对每封新的 `from-reviewer/` 信的完整性（`frontmatter=ok` 且 `结束行=ok`）。**缺任一项当没传全，写一行 `note` 请重传，不执行该信**（不算 sha256）。
-- 查看 `MAX_NO → NEXT` 与 `ISSUES` 聚合视图，确认球是否在维护方。
+- 核对每封新的 `from-reviewer/` 信的完整性（`frontmatter=ok` 且 `结束行=ok`）。**缺任一项当没传全，写一行 `note` 请对方新开 `correction` 重传，不执行该信**（不算 sha256）。
+- 查看 `MAX_NO → NEXT` 与 `ISSUES` 聚合视图，确认球是否在维护方（含审核方已请求关闭、待维护方归档入 `resolved/` 的议题）。
 
 ### Step 2: 逐条判断、接单或提异议
 - **采纳与不采纳都要写理由**，不接受一句"已按意见处理"。
-- 计划标 `回执: 需要` 的项 → 先写 `ack` 信**用自己的话复述**目标、落点与判据，然后**停手等审核方确认**。
+- 计划标 `回执: 需要` 的项 → 先写 `ack` 信**用自己的话复述**目标、落点与判据（`状态请求` 填 `待对方`，不要填 `进行中`），然后**停手等审核方确认**。
 - 计划标 `回执: 免` 的项 → 不单独写信，在 `delivery` 开头用 3 行复述目标与判据。
 - 若用户当场追加「某项先别动」，其优先级高于 `回执: 免`，直接照做。
 - 若触发三条硬否决权（可能丢数据/中断业务、本轮不可观测或无法回滚、新鲜真机证据推翻计划前提），写 `objection` 暂缓并说明事实。
@@ -58,25 +59,26 @@ python scripts/scan_review.py .
 - 没验证到的边角项如实填入「我明确没做到的」，不为它单独开测试。
 
 ### Step 4: 写信、预检、自动刷索引并推送
-1. 写信前若隔了一段时间，先 `git pull` 避免撞号。新建 `review/from-maintainer/<NEXT>-<type>-<slug>.md`（参考 `_TEMPLATE.md`）：
+1. 写信前若隔了一段时间，先 `git pull` 避免撞号。直接在 `review/from-maintainer/` 下新建 `<NEXT>-<type>-<slug>.md`（不建子目录；参考 `_TEMPLATE.md`；维护方可用 `type`：`request | ack | delivery | objection | correction | note`）：
    - `delivery` 信必填：**改动清单** → **逐项结果** → **判据细化说明** → **复核方法** → **我明确没做到的（必填）** → **需要用户授权的动作**（无则写「无，零生产动作」）。
-   - `日期` 取实际写入时刻（`YYYY-MM-DD HH:MM +08:00`），frontmatter 行尾不加 `#` 注释，末行固定 `—— NNNN 全文完 ——`。
-2. **撞号处理（绝不碰 `from-reviewer/`）**：若发现与远端撞号，只改自己 `from-maintainer/` 中尚未推送的文件名/编号/末行；若双方均已推送，由本方只对自己的文件让号（或新开 `correction` 说明），绝不 `git mv` 审核方文件。
+   - `日期` 取实际写入时刻（`YYYY-MM-DD HH:MM +08:00`），`针对` 不留 `0000`，frontmatter 行尾不加 `#` 注释，末行固定 `—— NNNN 全文完 ——`。
+   - `状态请求`：`delivery`/`request` 填 `待验收`，需对方确认的 `ack`/`objection` 填 `待对方`，阶段汇报填 `进行中`。
+2. **撞号处理（恪守 append-only，绝不碰 `from-reviewer/`）**：若本地尚未推送时发现与远端撞号，直接改自己尚未推送的本地文件名/编号/末行；若双方均已推送，**两封已推文件均保留原样不动**，由后写一方新开下一号 `correction` 并写 `替代：NNNN` 说明改号替代关系，绝不修改或 `git mv` 已推送文件。
 3. **发信前预检与自动刷新 `STATUS.md`**：
    ```bash
-   python scripts/preflight_letter.py . review/from-maintainer/<NEXT>-<type>-<slug>.md
-   python scripts/sync_status.py .
+   python <skill_dir>/scripts/preflight_letter.py . review/from-maintainer/<NEXT>-<type>-<slug>.md
+   python <skill_dir>/scripts/sync_status.py .
    ```
-   确认 `PREFLIGHT PASSED` 且 `STATUS.md` 已同步后，commit 并 push。
+   确认 `PREFLIGHT PASSED`（含连带 `evidence/` 校验）且 `STATUS.md` 已同步后，commit 并 push。
 
 ### Step 5: 上线（⑥a go/no-go）与应急止血
 - **常规上线**：审核方"通过"后，先做 **⑥a go/no-go**——**当场重采**部署前基线（版本、进程状态、有无在跑任务、负载）→ 审核方回 `go` → 向用户申请逐次授权并先落 `AUTH-LOG.md` → 执行部署 → 跑部署后最小回归清单并原样回贴 → 打附注 tag（message 写线上校验值）。
 - **应急止血/回滚通道**：生产突发故障需立即止血且无法等待远端往返时，**仍须用户当场授权**并在执行前（极紧急则止血完成后立即）落 `AUTH-LOG.md` 标明 `【应急止血】`，24h 内补发 `note`/`delivery` 向审核方报备现场事实与当前状态。
 
 ### Step 6: 议题关闭
-双方结论一致后：
-1. 用 `git mv` 将该议题整串往来信件移入 `review/resolved/`（保留原文件名、不改内容）；
-2. 运行 `python scripts/sync_status.py .` 自动将议题移至 `STATUS.md` 的「已关闭议题」表；
+双方结论一致后（含审核方发信 `状态请求: 已关闭`）：
+1. 用 `git mv` 将该议题整串往来信件（含双方信件，原样不改文件名与内容）移入 `review/resolved/`；
+2. 运行 `python <skill_dir>/scripts/sync_status.py .` 自动将议题移至 `STATUS.md` 的「已关闭议题」表；
 3. commit 并 push。
 
 ## 汇报给用户的内容

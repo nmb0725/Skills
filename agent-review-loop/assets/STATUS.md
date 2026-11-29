@@ -1,6 +1,6 @@
 # 往来索引（缓存；真相以信的 frontmatter 为准）
 
-> **本表由维护方唯一维护（推荐运行 `sync_status.py` 自动刷新），审核方只读。**
+> **本表由维护方唯一维护（推荐运行配套技能 `review-loop-maintainer/scripts/sync_status.py` 自动刷新），审核方只读。**
 > 真相以每封信 frontmatter 的 `状态请求` 为准；两者不一致时按信修本表。
 > 一行 = 一个**议题**（议题号 = 该串往来首封信的编号）。不要在本表记 commit 号（以 `git log` 为准）。
 > 分工与完整规则见 [PROCESS.md](PROCESS.md)；生产授权见 [AUTH-LOG.md](AUTH-LOG.md)。

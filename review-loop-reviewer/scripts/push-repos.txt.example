@@ -1,6 +1,7 @@
 # push-repos.txt 示例（复制为同目录 push-repos.txt 后双击 push-review.bat 使用）
+# 注意：push-repos.txt 已加入 .gitignore，不会随仓库提交。
 # 格式：仓库根目录|要提交的子目录|提交信息
 # 以 # 开头的行会被忽略；只提交指定子目录，绝不会带上仓库里其他未提交的改动。
 
-L:\git\comfyui-monitor-pack|review/from-reviewer|review: reviewer letters
-L:\git\Skills|review-loop-reviewer|skill: update review-loop-reviewer
+C:\git\your-project|review/from-reviewer|review: reviewer letters
+C:\git\another-project|review/from-reviewer|review: reviewer letters

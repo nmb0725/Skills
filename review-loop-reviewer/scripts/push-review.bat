@@ -1,19 +1,23 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
+chcp 65001 >nul 2>&1
 rem ============================================================
 rem push-review.bat  -  Reviewer-side multi-repo sync (Windows)
 rem
 rem Usage 1 (single repo via CLI):
-rem   push-review.bat "L:\git\my-project"
-rem   push-review.bat "L:\git\my-project" "review/from-reviewer" "review: reviewer letters"
+rem   push-review.bat "C:\git\my-project"
+rem   push-review.bat "C:\git\my-project" "review/from-reviewer" "review: reviewer letters"
 rem
 rem Usage 2 (double-click, no args):
 rem   Reads repo list from push-repos.txt next to this script
 rem   Format per line: repo_path|subdir|commit_msg  (lines starting with # are ignored)
 rem
 rem Safety:
-rem   Only stages/commits the specified subdir -> pull --rebase --autostash -> push
-rem   Never force-pushes. Stops at the first error.
+rem   1. Refuses detached HEAD.
+rem   2. Pulls (--rebase --autostash) BEFORE committing to catch remote number collisions.
+rem   3. If Python is available and subdir is review/from-reviewer, runs preflight_letter.py
+rem      --check-dir on new/modified letters and blocks duplicate numbers before commit/push.
+rem   4. Only stages/commits the specified subdir. Never force-pushes.
 rem ============================================================
 
 set "SCRIPT_DIR=%~dp0"
@@ -33,18 +37,22 @@ if not defined GIT (
 echo [..] using git: %GIT%
 "%GIT%" --version
 
+rem --- optional python for preflight & collision check ---
+set "PY="
+where python >nul 2>&1
+if not errorlevel 1 set "PY=python"
+if not defined PY (
+  where py >nul 2>&1
+  if not errorlevel 1 set "PY=py -3"
+)
+
 rem --- let git use GitHub CLI login if available ---
 where gh >nul 2>&1
 if not errorlevel 1 gh auth setup-git >nul 2>&1
 
 rem --- Mode 1: CLI arguments provided ---
 if not "%~1"=="" (
-  set "ARG_REPO=%~1"
-  set "ARG_SUB=%~2"
-  set "ARG_MSG=%~3"
-  if "!ARG_SUB!"=="" set "ARG_SUB=review/from-reviewer"
-  if "!ARG_MSG!"=="" set "ARG_MSG=review: reviewer letters"
-  call :sync "!ARG_REPO!" "!ARG_SUB!" "!ARG_MSG!"
+  call :sync_entry "%~1" "%~2" "%~3"
   if errorlevel 1 goto :fail
   goto :ok
 )
@@ -53,24 +61,14 @@ rem --- Mode 2: read push-repos.txt ---
 if not exist "%CONFIG_FILE%" (
   echo [ERROR] No repo argument given and config file not found: %CONFIG_FILE%
   echo         Copy push-repos.txt.example to push-repos.txt and list your repos,
-  echo         or run via CLI: push-review.bat "L:\git\your-repo"
+  echo         or run via CLI: push-review.bat "C:\git\your-repo"
   goto :fail
 )
 
 set "SYNC_COUNT=0"
-for /f "usebackq tokens=1,2,3 delims=|" %%A in ("%CONFIG_FILE%") do (
-  set "LINE_REPO=%%A"
-  if not "!LINE_REPO!"=="" (
-    if not "!LINE_REPO:~0,1!"=="#" (
-      set "LINE_SUB=%%B"
-      set "LINE_MSG=%%C"
-      if "!LINE_SUB!"=="" set "LINE_SUB=review/from-reviewer"
-      if "!LINE_MSG!"=="" set "LINE_MSG=review: reviewer letters"
-      set /a SYNC_COUNT+=1
-      call :sync "!LINE_REPO!" "!LINE_SUB!" "!LINE_MSG!"
-      if errorlevel 1 goto :fail
-    )
-  )
+for /f "usebackq eol=# tokens=1,2,3 delims=|" %%A in ("%CONFIG_FILE%") do (
+  call :process_config_line "%%A" "%%B" "%%C"
+  if errorlevel 1 goto :fail
 )
 
 if "%SYNC_COUNT%"=="0" (
@@ -89,34 +87,77 @@ echo [STOPPED] Nothing was force-pushed. Fix the problem above, then run again.
 if "%~1"=="" pause
 exit /b 1
 
-:sync
+:process_config_line
+set "RAW_REPO=%~1"
+set "RAW_SUB=%~2"
+set "RAW_MSG=%~3"
+for /f "tokens=*" %%R in ("%RAW_REPO%") do set "RAW_REPO=%%R"
+if "%RAW_REPO%"=="" exit /b 0
+if "%RAW_REPO:~0,1%"=="#" exit /b 0
+set /a SYNC_COUNT+=1
+call :sync_entry "%RAW_REPO%" "%RAW_SUB%" "%RAW_MSG%"
+exit /b %errorlevel%
+
+:sync_entry
 set "REPO=%~1"
 set "SUB=%~2"
 set "MSG=%~3"
+if "%SUB%"=="" set "SUB=review/from-reviewer"
+if "%MSG%"=="" set "MSG=review: reviewer letters"
+
 echo.
 echo ===== %REPO%  [%SUB%] =====
 if not exist "%REPO%\.git" (
   echo [ERROR] not a git repo: %REPO%
   exit /b 1
 )
-if not exist "%REPO%\%SUB%" (
-  echo [WARN] folder not found yet, skipping add/commit: %REPO%\%SUB%
-) else (
-  "%GIT%" -C "%REPO%" add -A -- "%SUB%"
-  if errorlevel 1 exit /b 1
-  "%GIT%" -C "%REPO%" diff --cached --quiet -- "%SUB%"
-  if errorlevel 1 (
-    "%GIT%" -C "%REPO%" commit -m "%MSG%" -- "%SUB%"
-    if errorlevel 1 exit /b 1
-  ) else (
-    echo [..] no new changes in %SUB%
-  )
+
+rem Guard against detached HEAD
+"%GIT%" -C "%REPO%" symbolic-ref -q HEAD >nul 2>&1
+if errorlevel 1 (
+  echo [ERROR] Repository is in detached HEAD state. Checkout a branch before pushing: %REPO%
+  exit /b 1
 )
+
+rem Step 1: pull remote updates FIRST to detect number collisions before committing
 "%GIT%" -C "%REPO%" pull --rebase --autostash
 if errorlevel 1 (
   echo [ERROR] pull failed. If a rebase is stuck, run: git -C "%REPO%" rebase --abort
   exit /b 1
 )
+
+if not exist "%REPO%\%SUB%" (
+  echo [WARN] folder not found yet, skipping add/commit: %REPO%\%SUB%
+  goto :do_push
+)
+
+rem Step 2: preflight + duplicate-number check when syncing review/from-reviewer
+if /i "%SUB%"=="review/from-reviewer" (
+  if defined PY (
+    if exist "%SCRIPT_DIR%preflight_letter.py" (
+      %PY% "%SCRIPT_DIR%preflight_letter.py" "%REPO%" --check-dir "%SUB%" --git "%GIT%"
+      if errorlevel 1 (
+        echo [ERROR] Preflight or duplicate-number check failed. Nothing was committed or pushed.
+        exit /b 1
+      )
+    )
+  ) else (
+    echo [WARN] Python not found; skipping automatic preflight and collision check.
+  )
+)
+
+rem Step 3: stage and commit ONLY the specified subdir
+"%GIT%" -C "%REPO%" add -A -- "%SUB%"
+if errorlevel 1 exit /b 1
+"%GIT%" -C "%REPO%" diff --cached --quiet -- "%SUB%"
+if errorlevel 1 (
+  "%GIT%" -C "%REPO%" commit -m "%MSG%" -- "%SUB%"
+  if errorlevel 1 exit /b 1
+) else (
+  echo [..] no new changes in %SUB%
+)
+
+:do_push
 "%GIT%" -C "%REPO%" push
 if errorlevel 1 (
   echo [ERROR] push failed.

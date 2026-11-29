@@ -22,42 +22,65 @@ LOOSE_LETTER_RE = re.compile(r'^(\d{4})-.+\.md$')
 DATE_RE = re.compile(r'^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})\s+([+-]\d{2}):?(\d{2})$')
 DEFAULT_TZ = dt.timezone(dt.timedelta(hours=8))
 
+ISSUES_START = '<!-- AUTO-ISSUES-START -->'
+ISSUES_END = '<!-- AUTO-ISSUES-END -->'
+CLOSED_START = '<!-- AUTO-CLOSED-START -->'
+CLOSED_END = '<!-- AUTO-CLOSED-END -->'
+
 
 def read_text(path):
-    with open(path, 'r', encoding='utf-8', errors='replace') as fh:
+    with open(path, 'r', encoding='utf-8-sig', errors='replace') as fh:
         return fh.read()
 
 
-def strip_inline_comment(value):
-    """剥离 YAML 行内 # 注释（仅剥离前面有空白的 #），同时标记是否发现行内注释。"""
+def strip_inline_comment(value, key=''):
+    """剥离 YAML 行内 # 注释（仅剥离前面有空白的 #），同时标记是否发现行内注释。
+
+    在「针对」字段中允许 `PR #12` / `issue #42` 这类 `#数字` 引用，不误判为行内注释。
+    """
     had_comment = False
-    m = re.search(r'\s+#.*$', value)
+    if key == '针对':
+        # 仅当空白后的 # 不是紧跟纯数字的 issue/PR 引用时视为行内注释
+        m = re.search(r'\s+#(?!\d+\b).*$', value)
+    else:
+        m = re.search(r'\s+#.*$', value)
     if m:
         had_comment = True
         value = value[:m.start()]
     return value.strip(), had_comment
 
 
+def _strip_comments_and_fences(text):
+    """剥离 HTML 注释与围栏代码块，避免标题提取被注释或示例干扰。"""
+    no_html = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+    return re.sub(r'(?m)^```[^\n]*\n.*?^```[ \t]*$', '', no_html, flags=re.S)
+
+
 def parse_frontmatter(text):
     norm = text.replace('\r\n', '\n')
-    m = re.match(r'^---\s*\n(.*?)\n---\s*\n', norm, re.S)
+    if norm.startswith('\ufeff'):
+        norm = norm[1:]
+    m = re.match(r'^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)', norm, re.S)
     meta = {}
     inline_comments = []
+    body = norm
     if m:
+        body = norm[m.end():]
         for line in m.group(1).splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith('#'):
                 continue
             if ':' in line:
                 k, v = line.split(':', 1)
-                clean_v, had_c = strip_inline_comment(v.strip())
                 key = k.strip()
+                clean_v, had_c = strip_inline_comment(v.strip(), key=key)
                 meta[key] = clean_v
                 if had_c:
                     inline_comments.append(key)
-    h = re.search(r'^#\s+(.+)$', norm, re.M)
+    clean_body = _strip_comments_and_fences(body)
+    h = re.search(r'^#\s+(.+)$', clean_body, re.M)
     title = h.group(1).strip() if h else ''
-    has_fm = norm.startswith('---\n') and bool(meta)
+    has_fm = bool(m) and bool(meta)
     return meta, title, has_fm, inline_comments
 
 
@@ -68,10 +91,13 @@ def parse_dt(date_str):
     if not m:
         return None
     ymd, hm, tzh, tzm = m.groups()
-    sign = 1 if tzh[0] == '+' else -1
-    offset = dt.timedelta(hours=sign * int(tzh[1:]), minutes=sign * int(tzm))
-    tz = dt.timezone(offset)
-    return dt.datetime.strptime(f'{ymd} {hm}', '%Y-%m-%d %H:%M').replace(tzinfo=tz)
+    try:
+        sign = 1 if tzh[0] == '+' else -1
+        offset = dt.timedelta(hours=sign * int(tzh[1:]), minutes=sign * int(tzm))
+        tz = dt.timezone(offset)
+        return dt.datetime.strptime(f'{ymd} {hm}', '%Y-%m-%d %H:%M').replace(tzinfo=tz)
+    except ValueError:
+        return None
 
 
 def infer_sender(side, meta):
@@ -88,8 +114,11 @@ def infer_sender(side, meta):
 
 
 def infer_ball(status, sender, all_resolved):
-    if all_resolved or status == '已关闭':
+    if all_resolved:
         return '无'
+    if status == '已关闭':
+        # 尚未全部移入 resolved/，球归维护方执行 Step 6 归档
+        return '维护方'
     if status == '进行中':
         return sender
     if status in ('待对方', '待验收'):
@@ -112,11 +141,32 @@ def resolve_git_dir(repo):
     return None
 
 
+def _collect_loose_tags(common_dir):
+    tags_dir = os.path.join(common_dir, 'refs', 'tags')
+    found = []
+    if not os.path.isdir(tags_dir):
+        return found
+    for root, _dirs, files in os.walk(tags_dir):
+        for fn in sorted(files):
+            full = os.path.join(root, fn)
+            rel = os.path.relpath(full, tags_dir).replace('\\', '/')
+            sha = read_text(full).strip()[:12]
+            if sha:
+                found.append(f'{sha} refs/tags/{rel}')
+    return found
+
+
 def read_git_info(repo):
     info = {'head': None, 'commit': None, 'refs_sample': ''}
     gdir = resolve_git_dir(repo)
     if not gdir or not os.path.isdir(gdir):
         return info
+    common_file = os.path.join(gdir, 'commondir')
+    common_dir = gdir
+    if os.path.isfile(common_file):
+        rel = read_text(common_file).strip()
+        common_dir = rel if os.path.isabs(rel) else os.path.normpath(os.path.join(gdir, rel))
+
     head_path = os.path.join(gdir, 'HEAD')
     if os.path.exists(head_path):
         head = read_text(head_path).strip()
@@ -124,12 +174,6 @@ def read_git_info(repo):
         if head.startswith('ref:'):
             ref_rel = head[4:].strip()
             ref_path = os.path.join(gdir, *ref_rel.split('/'))
-            # git worktree 的公共 refs 在 commondir 下
-            common_file = os.path.join(gdir, 'commondir')
-            common_dir = gdir
-            if os.path.isfile(common_file):
-                rel = read_text(common_file).strip()
-                common_dir = rel if os.path.isabs(rel) else os.path.normpath(os.path.join(gdir, rel))
             if os.path.exists(ref_path):
                 info['commit'] = read_text(ref_path).strip()[:12]
             else:
@@ -137,45 +181,153 @@ def read_git_info(repo):
                 if os.path.exists(alt_ref):
                     info['commit'] = read_text(alt_ref).strip()[:12]
             packed = os.path.join(common_dir, 'packed-refs')
+            packed_lines = []
             if os.path.exists(packed):
-                lines = [
-                    ln for ln in read_text(packed).splitlines(True)
-                    if 'tags/' in ln or 'remotes/' in ln or ln.startswith('^')
+                raw_packed = read_text(packed).splitlines()
+                packed_lines = [
+                    ln for ln in raw_packed
+                    if 'tags/' in ln or 'remotes/' in ln
                 ]
-                info['refs_sample'] = ''.join(lines)[:1500]
                 if not info['commit']:
-                    for ln in read_text(packed).splitlines():
+                    for ln in raw_packed:
                         if ln.endswith(' ' + ref_rel):
                             info['commit'] = ln.split()[0][:12]
                             break
+            loose_tags = _collect_loose_tags(common_dir)
+            combined = loose_tags + packed_lines
+            if combined:
+                # 优先展示最新的松散 tag 以及末尾较新的 packed refs
+                info['refs_sample'] = '\n'.join(combined[-40:])[:1500]
         else:
             info['commit'] = head[:12]
     return info
 
 
-def extract_status_issues(status_text):
-    """从 STATUS.md 表格中提取已登记的议题号与状态，用于漂移检测。"""
-    found = {}
-    for line in status_text.splitlines():
-        m = re.match(r'^\|\s*(\d{4})\s*\|([^|]*)\|([^|]*)\|', line)
-        if m:
-            found[m.group(1)] = {
-                'col2': m.group(2).strip(),
-                'col3': m.group(3).strip(),
-            }
-    return found
+def _split_md_row(line):
+    """按未转义的 | 切分 Markdown 表格行，兼容标题中的 \\|。"""
+    s = line.strip()
+    if not (s.startswith('|') and s.endswith('|')):
+        return None
+    inner = s[1:-1]
+    cells = re.split(r'(?<!\\)\|', inner)
+    return [c.replace(r'\|', '|').strip() for c in cells]
 
 
-def tail_table_file(text, tail_lines=30):
-    """保留文档开头表头/规则，若超长则截断中间并完整保留末尾 tail_lines 行。"""
-    lines = text.splitlines()
-    if len(lines) <= tail_lines + 25:
-        return text, False
-    head = lines[:20]
-    tail = lines[-tail_lines:]
-    omitted = len(lines) - len(head) - len(tail)
-    combined = '\n'.join(head + [f'...（已省略中间 {omitted} 行，完整保留末尾 {tail_lines} 行）...'] + tail)
-    return combined, True
+def extract_status_tables(status_text):
+    """分别提取 STATUS.md 中「在途议题」与「已关闭议题」表的已登记记录，用于精确漂移检测。"""
+    norm = status_text.replace('\r\n', '\n')
+    active = {}
+    closed = {}
+
+    def _parse_section(text, target, is_closed):
+        for line in text.splitlines():
+            cells = _split_md_row(line)
+            if not cells or not re.fullmatch(r'\d{4}', cells[0]):
+                continue
+            issue_no = cells[0]
+            if is_closed:
+                # | 议题 | 标题 | 关闭时间(+08:00) | 最后一封 | 往来位置 |
+                target[issue_no] = {
+                    'title': cells[1] if len(cells) > 1 else '',
+                    'closed_at': cells[2] if len(cells) > 2 else '',
+                    'last_no': cells[3] if len(cells) > 3 else '',
+                }
+            else:
+                # | 议题 | 标题 | 状态 | 球在谁那 | 最后一封 | 最后动作(+08:00) |
+                target[issue_no] = {
+                    'title': cells[1] if len(cells) > 1 else '',
+                    'status': cells[2] if len(cells) > 2 else '',
+                    'ball': cells[3] if len(cells) > 3 else '',
+                    'last_no': cells[4] if len(cells) > 4 else '',
+                }
+
+    m_act = re.search(re.escape(ISSUES_START) + r'(.*?)' + re.escape(ISSUES_END), norm, re.S)
+    m_cls = re.search(re.escape(CLOSED_START) + r'(.*?)' + re.escape(CLOSED_END), norm, re.S)
+    if m_act or m_cls:
+        if m_act:
+            _parse_section(m_act.group(1), active, is_closed=False)
+        if m_cls:
+            _parse_section(m_cls.group(1), closed, is_closed=True)
+        return active, closed
+
+    # 回退：按二级标题区分
+    mode = None
+    for line in norm.splitlines():
+        if re.match(r'^##\s+.*在途', line):
+            mode = 'active'
+            continue
+        if re.match(r'^##\s+.*已关闭', line):
+            mode = 'closed'
+            continue
+        if re.match(r'^##\s+', line):
+            mode = None
+            continue
+        if mode == 'active':
+            _parse_section(line, active, is_closed=False)
+        elif mode == 'closed':
+            _parse_section(line, closed, is_closed=True)
+    return active, closed
+
+
+def format_status_display(text, tail_closed=15):
+    """完整保留「在途议题」「当前快照」「结构变动记录」，仅当已关闭表过长时折叠旧行。"""
+    norm = text.replace('\r\n', '\n')
+    m_cls = re.search(re.escape(CLOSED_START) + r'(.*?)' + re.escape(CLOSED_END), norm, re.S)
+    if not m_cls:
+        return norm, False
+    block_lines = m_cls.group(1).strip('\n').splitlines()
+    # 表头 2 行 + 数据行
+    if len(block_lines) <= tail_closed + 4:
+        return norm, False
+    header = block_lines[:2]
+    rows = block_lines[2:]
+    omitted = len(rows) - tail_closed
+    compact_block = '\n'.join(
+        header
+        + [f'| ... | （已省略更早的 {omitted} 条已关闭议题，完整保留最近 {tail_closed} 条） | ... | ... | ... |']
+        + rows[-tail_closed:]
+    )
+    replacement = f'{CLOSED_START}\n{compact_block}\n{CLOSED_END}'
+    new_text = norm[:m_cls.start()] + replacement + norm[m_cls.end():]
+    return new_text, True
+
+
+def format_auth_display(text, tail_rows=30):
+    """完整保留 AUTH-LOG 顶部规则与底部预告区，仅在台账数据行过多时省略较早记录。"""
+    norm = text.replace('\r\n', '\n')
+    lines = norm.splitlines()
+    # 定位台账表格数据行区间
+    table_start = None
+    for idx, ln in enumerate(lines):
+        if re.match(r'^\|\s*---', ln):
+            table_start = idx + 1
+            break
+    if table_start is None:
+        if len(lines) <= tail_rows + 25:
+            return norm, False
+        head = lines[:20]
+        tail = lines[-tail_rows:]
+        omitted = len(lines) - len(head) - len(tail)
+        return '\n'.join(head + [f'...（已省略中间 {omitted} 行，完整保留末尾 {tail_rows} 行）...'] + tail), True
+
+    table_end = table_start
+    while table_end < len(lines) and (lines[table_end].lstrip().startswith('|') or not lines[table_end].strip()):
+        table_end += 1
+    # 退回末尾空行
+    while table_end > table_start and not lines[table_end - 1].strip():
+        table_end -= 1
+
+    rows = lines[table_start:table_end]
+    if len(rows) <= tail_rows + 5:
+        return norm, False
+    omitted = len(rows) - tail_rows
+    new_lines = (
+        lines[:table_start]
+        + [f'...（已省略较早的 {omitted} 条授权记录，完整保留末尾 {tail_rows} 条）...']
+        + rows[-tail_rows:]
+        + lines[table_end:]
+    )
+    return '\n'.join(new_lines), True
 
 
 def scan_repo(repo, tail_lines=30, now=None):
@@ -189,7 +341,9 @@ def scan_repo(repo, tail_lines=30, now=None):
     for side in ('from-reviewer', 'from-maintainer', 'resolved'):
         p = os.path.join(review_dir, side)
         if not os.path.isdir(p):
-            missing_dirs.append(side)
+            # resolved/ 是按需创建的目录，刚初始化仓库时不存在属于正常现象
+            if side != 'resolved':
+                missing_dirs.append(side)
             continue
         for fname in sorted(os.listdir(p)):
             m_loose = LOOSE_LETTER_RE.match(fname)
@@ -204,17 +358,26 @@ def scan_repo(repo, tail_lines=30, now=None):
             non_empty = [ln.strip() for ln in body.splitlines() if ln.strip()]
             last = non_empty[-1] if non_empty else ''
             has_end = bool(re.fullmatch(r'——\s*' + re.escape(no) + r'\s*全文完\s*——', last))
-            strict_name = bool(LETTER_RE.match(fname))
+            m_strict = LETTER_RE.match(fname)
+            strict_name = bool(m_strict)
+            ltype = m_strict.group(2) if m_strict else None
             mtime_ts = os.path.getmtime(full)
             mtime_dt = dt.datetime.fromtimestamp(mtime_ts, DEFAULT_TZ)
             parsed_date = parse_dt(meta.get('日期', ''))
-            clock_skew_min = None
+            future_skew_min = None
             if parsed_date:
-                clock_skew_min = round((mtime_dt - parsed_date).total_seconds() / 60.0, 1)
+                diff_min = round((parsed_date - now).total_seconds() / 60.0, 1)
+                if diff_min > 10.0:
+                    future_skew_min = diff_min
+            replaces = []
+            if ltype == 'correction':
+                clean_body = re.sub(r'<!--.*?-->', '', body, flags=re.S)
+                replaces = sorted(set(re.findall(r'替代\s*[:：]\s*(\d{4})', clean_body)))
             letters.append({
                 'no': no,
                 'side': side,
                 'file': fname,
+                'type': ltype,
                 'strict_name': strict_name,
                 'meta': meta,
                 'title': title,
@@ -222,16 +385,36 @@ def scan_repo(repo, tail_lines=30, now=None):
                 'end': has_end,
                 'inline_comments': inline_comments,
                 'mtime': mtime_dt.strftime('%Y-%m-%d %H:%M:%S %z'),
-                'clock_skew_min': clock_skew_min,
+                'future_skew_min': future_skew_min,
                 'sender': infer_sender(side, meta),
+                'replaces': replaces,
+                'superseded_by': [],
             })
+
+    # 记录 correction 替代关系
+    superseded_map = {}
+    for l in letters:
+        for old_no in l['replaces']:
+            superseded_map.setdefault(old_no, []).append(l['no'])
+    for l in letters:
+        if l['no'] in superseded_map:
+            l['superseded_by'] = superseded_map[l['no']]
 
     nums = {}
     for l in letters:
         nums.setdefault(l['no'], []).append(f"{l['side']}/{l['file']}")
     max_no = max([int(k) for k in nums] or [0])
     duplicates = {k: v for k, v in nums.items() if len(v) > 1}
-    incomplete = [f"{l['side']}/{l['file']}" for l in letters if not (l['fm'] and l['end'])]
+    incomplete = [
+        f"{l['side']}/{l['file']}"
+        for l in letters
+        if not (l['fm'] and l['end']) and not l['superseded_by']
+    ]
+    superseded_incomplete = [
+        f"{l['side']}/{l['file']} (已被 {','.join(l['superseded_by'])} 替代)"
+        for l in letters
+        if not (l['fm'] and l['end']) and l['superseded_by']
+    ]
     open_rev = [l['file'] for l in letters if l['side'] == 'from-reviewer']
 
     # 议题聚合
@@ -251,8 +434,8 @@ def scan_repo(repo, tail_lines=30, now=None):
         any_resolved = any(item['side'] == 'resolved' for item in chain)
         partial_resolved = any_resolved and not all_resolved
         status = '已关闭' if all_resolved else (latest['meta'].get('状态请求') or '未知')
+        pending_archive = (not all_resolved) and (status == '已关闭')
         ball = infer_ball(status, latest['sender'], all_resolved)
-        # 标题优先取首封信去掉前缀编号后的标题
         raw_title = first['title'] or first['file']
         clean_title = re.sub(r'^\d{4}\s*[｜|:-]\s*', '', raw_title).strip() or raw_title
         issues.append({
@@ -267,6 +450,7 @@ def scan_repo(repo, tail_lines=30, now=None):
             'count': len(chain),
             'all_resolved': all_resolved,
             'partial_resolved': partial_resolved,
+            'pending_archive': pending_archive,
         })
 
     # 检查 evidence/
@@ -279,7 +463,7 @@ def scan_repo(repo, tail_lines=30, now=None):
             if not os.path.isfile(full):
                 continue
             evidence_files.append(ef)
-            if ef.endswith('.txt') or ef.endswith('.md') or ef.endswith('.log'):
+            if ef.endswith(('.txt', '.md', '.log')):
                 txt = read_text(full)
                 non_empty = [ln.strip() for ln in txt.splitlines() if ln.strip()]
                 last = non_empty[-1] if non_empty else ''
@@ -298,13 +482,44 @@ def scan_repo(repo, tail_lines=30, now=None):
     status_drift = []
     snapshot_expired = None
     if status_content is not None:
-        recorded = extract_status_issues(status_content)
+        rec_active, rec_closed = extract_status_tables(status_content)
+        actual_active_ids = set()
+        actual_closed_ids = set()
         for iss in issues:
-            rec = recorded.get(iss['issue'])
-            if not rec:
-                status_drift.append(f"议题 {iss['issue']} 未出现在 STATUS.md（实际状态={iss['status']}，球={iss['ball']}）")
-            elif not iss['all_resolved'] and rec['col3'] != iss['status']:
-                status_drift.append(f"议题 {iss['issue']} 状态漂移：STATUS={rec['col3']}，最新信={iss['status']}")
+            ino = iss['issue']
+            if iss['all_resolved']:
+                actual_closed_ids.add(ino)
+                if ino in rec_active:
+                    status_drift.append(f"议题 {ino} 已全部移入 resolved/，但仍停留在 STATUS.md 在途议题表")
+                elif ino not in rec_closed:
+                    status_drift.append(f"议题 {ino} 已关闭但未出现在 STATUS.md 已关闭议题表")
+                elif rec_closed[ino]['last_no'] != iss['last_no']:
+                    status_drift.append(
+                        f"已关闭议题 {ino} 最后一封漂移：STATUS={rec_closed[ino]['last_no']}，实际={iss['last_no']}"
+                    )
+            else:
+                actual_active_ids.add(ino)
+                if ino not in rec_active:
+                    status_drift.append(f"议题 {ino} 未出现在 STATUS.md 在途议题表（状态={iss['status']}，球={iss['ball']}）")
+                else:
+                    rec = rec_active[ino]
+                    diffs = []
+                    if rec['status'] != iss['status']:
+                        diffs.append(f"状态(STATUS={rec['status']} vs 信={iss['status']})")
+                    if rec['ball'] != iss['ball']:
+                        diffs.append(f"球(STATUS={rec['ball']} vs 信={iss['ball']})")
+                    if rec['last_no'] != iss['last_no']:
+                        diffs.append(f"最后一封(STATUS={rec['last_no']} vs 信={iss['last_no']})")
+                    if diffs:
+                        status_drift.append(f"议题 {ino} 漂移：" + '、'.join(diffs))
+        for stale in sorted(set(rec_active.keys()) - actual_active_ids - actual_closed_ids):
+            status_drift.append(f"STATUS.md 在途表残留未知议题 {stale}")
+        for stale in sorted(set(rec_closed.keys()) - actual_closed_ids):
+            if stale in actual_active_ids:
+                status_drift.append(f"议题 {stale} 仍在途，但错误出现在 STATUS.md 已关闭表")
+            else:
+                status_drift.append(f"STATUS.md 已关闭表残留未知议题 {stale}")
+
         m_snap = re.search(r'采集时间[^\d]*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}\s+[+-]\d{2}:?\d{2})', status_content)
         if m_snap:
             snap_dt = parse_dt(m_snap.group(1))
@@ -316,8 +531,12 @@ def scan_repo(repo, tail_lines=30, now=None):
                     'expired_24h': age_h > 24.0,
                 }
 
-    auth_display, auth_truncated = (tail_table_file(auth_content, tail_lines) if auth_content is not None else (None, False))
-    status_display, status_truncated = (tail_table_file(status_content, tail_lines) if status_content is not None else (None, False))
+    auth_display, auth_truncated = (
+        format_auth_display(auth_content, tail_rows=tail_lines) if auth_content is not None else (None, False)
+    )
+    status_display, status_truncated = (
+        format_status_display(status_content, tail_closed=min(tail_lines, 15)) if status_content is not None else (None, False)
+    )
 
     ga_path = os.path.join(repo, '.gitattributes')
     gitattributes = read_text(ga_path).strip() if os.path.exists(ga_path) else None
@@ -332,6 +551,7 @@ def scan_repo(repo, tail_lines=30, now=None):
         'next_no': f'{max_no + 1:04d}',
         'duplicate_numbers': duplicates,
         'incomplete_letters': incomplete,
+        'superseded_incomplete': superseded_incomplete,
         'reviewer_letters_not_resolved': open_rev,
         'evidence_files': evidence_files,
         'evidence_incomplete': evidence_incomplete,
@@ -367,8 +587,10 @@ def print_human(data):
             extras.append(f"frontmatter含行内注释={l['inline_comments']}")
         if not l['strict_name']:
             extras.append('文件名非标准type')
-        if l['clock_skew_min'] is not None and abs(l['clock_skew_min']) > 120:
-            extras.append(f"日期与mtime偏差={l['clock_skew_min']}min")
+        if l['future_skew_min'] is not None:
+            extras.append(f"日期超前当前时间={l['future_skew_min']}min（疑似预估时间或时钟偏快）")
+        if l['superseded_by']:
+            extras.append(f"已被 {','.join(l['superseded_by'])} 替代")
         extra_str = ('  ⚠ ' + '; '.join(extras)) if extras else ''
         print(
             f"       完整性: frontmatter={'ok' if l['fm'] else 'MISSING'} "
@@ -379,7 +601,12 @@ def print_human(data):
     if not data['issues']:
         print('  (无议题)')
     for iss in data['issues']:
-        warn = '  ⚠ 部分信件未移入resolved' if iss['partial_resolved'] else ''
+        warns = []
+        if iss['partial_resolved']:
+            warns.append('部分信件未移入resolved')
+        if iss['pending_archive']:
+            warns.append('已请求关闭，待维护方整串移入resolved')
+        warn = ('  ⚠ ' + '；'.join(warns)) if warns else ''
         print(
             f"  议题 {iss['issue']} | 状态={iss['status']:<4} | 球={iss['ball']:<4} | "
             f"最后一封={iss['last_no']}({iss['last_sender']}) | 共{iss['count']}封 | {iss['title'][:60]}{warn}"
@@ -388,6 +615,8 @@ def print_human(data):
     print(f"\nMAX_NO {data['max_no']} → NEXT {data['next_no']}")
     print('DUPLICATE_NUMBERS', data['duplicate_numbers'] or 'none')
     print('INCOMPLETE_LETTERS', data['incomplete_letters'] or 'none')
+    if data['superseded_incomplete']:
+        print('SUPERSEDED_INCOMPLETE', data['superseded_incomplete'])
     print('REVIEWER_LETTERS_NOT_RESOLVED', data['reviewer_letters_not_resolved'] or 'none')
     print('STATUS_DRIFT', data['status_drift'] or 'none')
     if data['snapshot_expired']:
@@ -422,7 +651,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='只读扫描 review/ 协同信箱')
     parser.add_argument('repo', nargs='?', help='目标仓库根目录路径（默认使用 REPO 常量或当前目录）')
     parser.add_argument('--json', action='store_true', dest='as_json', help='以 JSON 格式输出')
-    parser.add_argument('--tail', type=int, default=30, help='AUTH-LOG/STATUS 超长时保留的末尾行数（默认 30）')
+    parser.add_argument('--tail', type=int, default=30, help='AUTH-LOG/已关闭表超长时保留的末尾行数（默认 30）')
     args = parser.parse_args(argv)
 
     if args.repo:

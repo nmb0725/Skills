@@ -29,13 +29,15 @@ review-loop-reviewer/
 
 - **单项目命令行同步**：
   ```bat
-  scripts\push-review.bat "L:\git\your-project"
+  scripts\push-review.bat "C:\git\your-project"
   ```
-- **多项目双击一键同步**：复制 `scripts/push-repos.txt.example` 为 `scripts/push-repos.txt`，填入你正在审核的项目清单，双击 `scripts/push-review.bat` 即可逐个仓库执行「仅提交指定子目录 → `pull --rebase --autostash` → `push`」。
+- **多项目双击一键同步**：复制 `scripts/push-repos.txt.example` 为 `scripts/push-repos.txt`（已加入 `.gitignore`，不会随仓库提交），填入你正在审核的项目清单，双击 `scripts/push-review.bat` 即可逐个仓库执行「检查非 detached HEAD → 先 `pull --rebase --autostash` → 自动 `preflight_letter.py` 与重号检查 → 仅提交指定子目录 → `push`」。
 
 ## 全局挂载（跨项目生效）
 
-在 Windows 上可通过目录联接挂到 Antigravity 全局技能目录（已挂载时随本仓库更新自动同步）：
+> **防角色串台提醒**：请勿在同一 Agent 宿主里同时全局挂载 `review-loop-reviewer` 与 `review-loop-maintainer`；若做同机双会话互审，请在对话开头显式声明本会话扮演「审核方」还是「执行方」。
+
+在 Windows 上可通过目录联接挂到全局技能目录（将路径替换为你的本机仓库路径）：
 ```bat
-mklink /J "%USERPROFILE%\.gemini\config\skills\review-loop-reviewer" "L:\git\Skills\review-loop-reviewer"
+mklink /J "%USERPROFILE%\.gemini\config\skills\review-loop-reviewer" "<你的Skills仓库路径>\review-loop-reviewer"
 ```

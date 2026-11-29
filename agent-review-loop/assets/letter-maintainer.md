@@ -12,8 +12,8 @@
 填写说明（发信前可删除本注释块）：
 - 编号 = 写信这一刻 from-reviewer/、from-maintainer/、resolved/ 三处最大号 + 1（不许为对方预定回信号）
 - 议题 = 首封信编号（首封信写自己）；回复 = 直接回的那一封（无则删除「回复」行）
-- 针对 = 对方信编号 / commit / tag（不写 sha256；引用信件只写编号不写路径）
-- 状态请求 ∈ 待对方 | 进行中 | 待验收 | 已关闭
+- 针对 = 对方信编号 / commit / tag（首封信可填 init 或当前 commit/branch，不可留 0000；不写 sha256；引用信件只写编号不写路径）
+- 状态请求 ∈ 待验收（delivery/request） | 待对方（ack 需确认 / objection） | 进行中（阶段汇报） | 已关闭（双方一致待归档）
 - 不要在 frontmatter 字段行尾加 `#` 注释；信件末行必须为 `—— NNNN 全文完 ——`
 - 按 type（request / ack / delivery / objection / correction / note）取舍小节；correction 开头写「替代：NNNN」
 -->

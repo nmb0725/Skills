@@ -3,12 +3,13 @@
 当 `review-loop-reviewer` 运行在 **AWS Quick** 等只能通过文件工具读写工作区、通过 `run_python_on_device` 在远端设备执行只读 Python 的环境时，遵守以下环境特例：
 
 1. **路径格式区分**：
-   - 文件工具（`file_write`）使用 Outpost 路径：`/outposts/<设备名>/<盘符>:/git/<repo>/...`（例如 `/outposts/NMB-HOME-PC1/L:/git/comfyui-monitor-pack/...`）。
-   - 设备内 Python（`run_python_on_device`）使用设备原生路径：`r'L:\git\<repo>'`。两者混用会报「文件不存在」。
+   - 文件工具（`file_write`）使用 Outpost 路径：`/outposts/<设备名>/<盘符>:/git/<repo>/...`（例如 `/outposts/<DEVICE-NAME>/C:/git/<your-repo>/...`）。
+   - 设备内 Python（`run_python_on_device`）使用设备原生路径：`r'C:\git\<your-repo>'`。两者混用会报「文件不存在」。
 
 2. **运行 `scan_review.py` 与 `preflight_letter.py`**：
    - 若远端沙箱不支持给脚本传 CLI 参数，读取 `scripts/scan_review.py`，把开头的 `REPO = r'__REPO__'` 替换为目标仓库的设备原生路径后执行。
-   - 远端沙箱禁止 `subprocess`，因此不要调用 `git` 命令；`scan_review.py` 会纯 Python 读取 `.git/HEAD`、`refs/` 与 `packed-refs`（兼容 `git worktree`）。
+   - 运行 `scripts/preflight_letter.py` 同理：把开头的 `REPO = r'__REPO__'` 与 `LETTER = r'__LETTER__'` 替换为目标路径后即可独立执行（内置零依赖兜底实现，不要求同目录存在 `scan_review.py`）。
+   - 远端沙箱禁止 `subprocess`，因此不要调用 `git` 命令；`scan_review.py` 会纯 Python 读取 `.git/HEAD`、`refs/`、`refs/tags/` 与 `packed-refs`（兼容 `git worktree`）。
 
 3. **避免使用 `file_edit` 改 Outpost 文件**：
    - 对 `/outposts/...` 路径调用 `file_edit` 可能只修改暂存副本，设备上的真实文件未变。

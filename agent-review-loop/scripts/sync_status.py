@@ -15,6 +15,7 @@ import argparse
 import os
 import re
 import sys
+import tempfile
 
 # 允许直接加载同目录的 scan_review.py
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,7 +73,22 @@ def replace_block(content, start_marker, end_marker, replacement):
     )
     if not pattern.search(content):
         return None
-    return pattern.sub(f'{start_marker}\n{replacement}\n{end_marker}', content, count=1)
+    block = f'{start_marker}\n{replacement}\n{end_marker}'
+    # 使用 lambda 避免 replacement 中的反斜杠（如 Windows 路径或 \|）被 re.sub 二次转义
+    return pattern.sub(lambda _m: block, content, count=1)
+
+
+def _atomic_write_text(path, text):
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp_path = tempfile.mkstemp(prefix='.status_sync_', suffix='.tmp', dir=directory)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
+        os.replace(tmp_path, path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
 
 
 def sync_status(repo, check=False, dry_run=False):
@@ -86,6 +102,18 @@ def sync_status(repo, check=False, dry_run=False):
         print(f"[ERROR] 未找到 STATUS.md: {status_path}", file=sys.stderr)
         return 2
 
+    for iss in data['issues']:
+        if iss['partial_resolved']:
+            print(
+                f"[WARN] 议题 {iss['issue']} 仅有部分信件在 resolved/，其余仍在活跃目录，请核对是否遗漏归档。",
+                file=sys.stderr,
+            )
+        if iss['pending_archive']:
+            print(
+                f"[INFO] 议题 {iss['issue']} 已请求关闭，待维护方将整串信件 git mv 移入 resolved/。",
+                file=sys.stderr,
+            )
+
     original = scan_review.read_text(status_path)
     norm = original.replace('\r\n', '\n')
 
@@ -95,14 +123,28 @@ def sync_status(repo, check=False, dry_run=False):
     updated = replace_block(norm, ISSUES_START, ISSUES_END, active_md)
     if updated is None:
         print(
-            f"[ERROR] STATUS.md 缺少标记 {ISSUES_START} .. {ISSUES_END}，"
-            "请参考 agent-review-loop/assets/STATUS.md 添加标记后再运行。",
+            f"[ERROR] STATUS.md 缺少合法标记 {ISSUES_START} .. {ISSUES_END}，"
+            "请参考 agent-review-loop/assets/STATUS.md 修复后再运行。",
             file=sys.stderr,
         )
         return 2
 
-    if CLOSED_START in updated and CLOSED_END in updated:
-        updated = replace_block(updated, CLOSED_START, CLOSED_END, closed_md)
+    has_c_start = CLOSED_START in updated
+    has_c_end = CLOSED_END in updated
+    if has_c_start or has_c_end:
+        closed_updated = replace_block(updated, CLOSED_START, CLOSED_END, closed_md)
+        if closed_updated is None:
+            print(
+                f"[ERROR] STATUS.md 的已关闭区块标记损坏或倒置（{CLOSED_START} .. {CLOSED_END}），已中止写入。",
+                file=sys.stderr,
+            )
+            return 2
+        updated = closed_updated
+    elif any(i['all_resolved'] for i in data['issues']):
+        print(
+            f"[WARN] STATUS.md 缺少 {CLOSED_START} .. {CLOSED_END} 标记，已关闭议题表未更新。",
+            file=sys.stderr,
+        )
 
     changed = (updated != norm)
     if check:
@@ -120,9 +162,10 @@ def sync_status(repo, check=False, dry_run=False):
         print('[OK] STATUS.md 已是最新，无需改动。')
         return 0
 
-    with open(status_path, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(updated)
-    print(f'[UPDATED] 已刷新 {status_path}（在途 {sum(not i["all_resolved"] for i in data["issues"])} 项，已关闭 {sum(i["all_resolved"] for i in data["issues"])} 项）')
+    _atomic_write_text(status_path, updated)
+    active_cnt = sum(not i['all_resolved'] for i in data['issues'])
+    closed_cnt = sum(i['all_resolved'] for i in data['issues'])
+    print(f'[UPDATED] 已刷新 {status_path}（在途 {active_cnt} 项，已关闭 {closed_cnt} 项）')
     return 0
 
 

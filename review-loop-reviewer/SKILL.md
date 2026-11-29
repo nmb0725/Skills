@@ -23,16 +23,16 @@ description: 【仅限审核方使用】以规划与评审方身份，按 review
 ## 一轮工作流
 
 ### Step 1: 扫描信箱与现状
-运行随附脚本 [scripts/scan_review.py](./scripts/scan_review.py)（只读，零第三方依赖）：
+运行本技能随附的脚本 [scripts/scan_review.py](./scripts/scan_review.py)（位于本技能 `<skill_dir>/scripts/`，不在目标项目仓库内；只读，零第三方依赖）：
 ```bash
-python scripts/scan_review.py <repo_path>
+python <skill_dir>/scripts/scan_review.py <repo_path>
 ```
 > 若当前宿主不支持 CLI 传参（如 AWS Quick），把脚本内 `REPO = r'__REPO__'` 替换为目标路径后执行。
 
 检查输出中的关键字段：
-- `ISSUES`（议题聚合视图：每个议题的状态、球在谁那、最后一封是谁发的）
+- `ISSUES`（议题聚合视图：每个议题的状态、球在谁那、最后一封是谁发的；若标「已请求关闭，待维护方整串移入 resolved」则球仍在维护方）
 - `MAX_NO → NEXT`（三处目录最大号 + 1）、`DUPLICATE_NUMBERS`
-- `INCOMPLETE_LETTERS`、`EVIDENCE_INCOMPLETE`（忽略旧规则历史信，新信缺 frontmatter 或 `—— NNNN 全文完 ——` 直接写一行 `note` 请重传）
+- `INCOMPLETE_LETTERS`、`EVIDENCE_INCOMPLETE`（忽略旧规则历史信及已被 `correction` 替代的旧信；新信缺 frontmatter 或 `—— NNNN 全文完 ——` 直接写一行 `note` 请对方新开 `correction` 重传）
 - `SNAPSHOT_AGE`（是否超 24h）与 `AUTH-LOG.md` 末尾最新授权行
 - 若输出 `NO_REVIEW_DIR`：提示用户改用 **`agent-review-loop`** 技能为该仓库初始化 `review/` 目录（模板唯一源在 `agent-review-loop/assets/`）。
 
@@ -40,7 +40,7 @@ python scripts/scan_review.py <repo_path>
 - 首次接手仓库：按 `README.md` → 现状/审核入口文档（若有）→ `review/PROCESS.md` → `review/STATUS.md` 顺序读；已标「历史/已证伪」的文档不要照抄。
 - 本轮只精读"球在我这"的来信全文及其引用的代码行号区间（大文件按区间读，不整文件塞入上下文）。
 - "对面回信了"不一定是新信，也可能是对方关闭议题移入 `resolved/` 或更新了文档；先对照 `ISSUES` 与 `resolved/` 确认变化。
-- 若对方信件的 `日期` 与文件 `mtime` 明显不符（脚本会标 `⚠`），在回信中提醒核对本机时钟。
+- 若对方信件的 `日期` 超前当前系统时间（脚本会标 `⚠ 日期超前当前时间`），在回信中提醒核对本机时钟或勿填预估时间。
 
 ### Step 3: 审核与下结论
 按来信类型和**改动风险三档**控制考卷大小（小工具不要开大考卷）：
@@ -58,27 +58,29 @@ python scripts/scan_review.py <repo_path>
   - 核对对方是否私自放宽了判据（收紧/细化可确认是否认可；放宽/换口径应要求走 `objection`）。
 - **发出 `plan` 时**：每项写清 `目标 / 改动落点(文件:行号) / 风险档位 / 验收判据(可观测量 比较符 数值 单位) / 回执: 需要|免 / 是否需要用户授权`。**只定判据，命令留给执行方定。**
 - **评审流程（`audit-process`）**：对照 `agent-review-loop/assets/PROCESS.md` 基线检查编号、写入边界、授权落档、防空转与固定成本，意见直接给**可粘贴的替代条文**。
-- **结论只允许三种**：`通过` / `有条件通过（列必改项）` / `退回（列必改项）`，按 `P0 必须改 / P1 建议改 / 不用改（写理由）` 分级。证据不足时给「退回：需补证据」并精确指出所需证据等级与可观测量。
+- **结论只允许三种**：`通过` / `有条件通过（列免复审微调项，改完附自证即可）` / `退回（列需复审必改项）`，按 `P0 必须改 / P1 建议改 / 不用改（写理由）` 分级。证据不足时给「退回：需补证据」并精确指出所需证据等级与可观测量。
 
 ### Step 4: 写回信并跑发信前预检
-1. 参考目标仓库的 `review/from-reviewer/_TEMPLATE.md`（若缺失则参考 `agent-review-loop/assets/letter-reviewer.md`），新建：
-   `<repo_path>/review/from-reviewer/<NEXT>-<type>-<slug>.md`
-2. **编号规则**：取 Step 1 的 `NEXT`，**绝不采用对方信中预定的回信号**；撞号处理：若本地未推送前发现撞号，直接改自己未推的本地文件名/编号/末行；若双方均已推送，新开 `correction` 说明改号，绝不碰 `from-maintainer/`。
+1. 参考目标仓库的 `review/from-reviewer/_TEMPLATE.md`（若缺失则参考 `agent-review-loop/assets/letter-reviewer.md`），直接新建（不建子目录）：
+   `<repo_path>/review/from-reviewer/<NEXT>-<type>-<slug>.md`（审核方可用 `type`：`plan | review | objection | correction | note`）。
+2. **编号规则**：取 Step 1 的 `NEXT`，**绝不采用对方信中预定的回信号**；撞号处理：若本地未推送前发现撞号，直接改自己未推的本地文件名/编号/末行；若双方均已推送，**两封已推文件均保留原样不动**，由后写一方新开下一号 `correction` 并写 `替代：NNNN` 说明改号，绝不碰 `from-maintainer/`。
 3. **写作规范**：
    - 使用中文；命令、代码、输出、路径、字段名保持原文；术语首次出现附英文或代码名；
-   - `日期` 取当前实际时间（`YYYY-MM-DD HH:MM +08:00`），不写预估值；frontmatter 行尾不加 `#` 注释；
-   - 写明**诚实声明**（未登录目标生产环境，真机证据采信对方原样输出并做交叉核对）；
+   - `日期` 取当前实际时间（`YYYY-MM-DD HH:MM +08:00`），不写预估值；`针对` 不留 `0000`；frontmatter 行尾不加 `#` 注释；
+   - `状态请求` 按球权填写：需维护方修改或推进（含 ⑥a）填 `待对方`；双方一致可直接归档填 `已关闭`（球仍归维护方移入 `resolved/`）；
+   - 按实际复核边界写明**诚实声明**（例：未登录目标生产环境时，声明真机证据采信对方原样输出并做交叉核对；纯静态复核则声明未实跑代码）；
    - 末行固定写 `—— NNNN 全文完 ——`。
 4. **发信前预检（必须执行）**：
    ```bash
-   python scripts/preflight_letter.py <repo_path> review/from-reviewer/<NEXT>-<type>-<slug>.md
+   python <skill_dir>/scripts/preflight_letter.py <repo_path> review/from-reviewer/<NEXT>-<type>-<slug>.md
    ```
+   > 无参远端沙箱（如 AWS Quick）可替换脚本顶部的 `REPO` 与 `LETTER` 常量后独立执行。
    确认 `PREFLIGHT PASSED`（0 errors），再通知用户。
 
 ### Step 5: 交还球给用户与执行方
 向用户汇报简洁中文摘要，必须包含：
 1. 新信文件路径与核心结论（通过 / 有条件通过 / 退回，P0/P1 要点）；
-2. 需要推送的文件（Windows 上可运行 `scripts/push-review.bat "<repo_path>"` 或配置 `push-repos.txt` 后双击一键只推 `review/from-reviewer/`）；
+2. 需要推送的文件（Windows 上可运行 `<skill_dir>/scripts/push-review.bat "<repo_path>"` 或配置 `push-repos.txt` 后双击一键先 pull + 预检防撞号再只推 `review/from-reviewer/`）；
 3. 下一步需要执行方做的事（含请执行方拉取后运行 `sync_status.py` 刷新 `STATUS.md`）；
 4. **逐条列出需要用户授权的生产动作**（不代为授权）；**不要让用户转达任何 sha256 哈希**。
 
