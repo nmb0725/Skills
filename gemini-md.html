@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEMINI.md — build your agent team with Gemini 4 Neon</title>
+<style>
+  :root{
+    --ink:#3d4a57;
+    --ink-strong:#1f2d3a;
+    --head:#2b7cd3;
+    --link:#1a73e8;
+    --ph-bg:#e5eefb;
+    --ph-fg:#2f6fd0;
+    --rule:#dde4ec;
+    --tbl-head:#e9f1fd;
+    --code-bg:#f5f6f8;
+    --code-fg:#37506b;
+    --comment:#2f7d43;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    padding:28px 14px 48px;
+    background:#eef1f4;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC",sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{
+    width:1000px;
+    max-width:100%;
+    margin:0 auto;
+    background:#fff;
+    padding:26px 34px 26px;
+    box-shadow:0 2px 14px rgba(30,50,80,.12);
+    border-radius:6px;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding-bottom:10px;
+    border-bottom:1px solid var(--rule);
+  }
+  .logo{width:40px;height:40px;flex:0 0 40px;}
+  .titles{flex:1;min-width:0;}
+  .titles .line1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+  .titles h1{
+    margin:0;
+    font-size:21px;
+    font-weight:700;
+    color:#1b3a5c;
+    letter-spacing:-.2px;
+  }
+  .chip{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:11.5px;
+    color:#66798d;
+    background:#f1f4f8;
+    border:1px solid #e2e8f0;
+    border-radius:4px;
+    padding:1px 6px;
+  }
+  .subtitle{
+    font-size:11.5px;
+    color:#6b7b8c;
+    margin-top:2px;
+  }
+  .pagebadge{
+    font-size:10.5px;
+    color:#6b7b8c;
+    border:1px solid #cfd8e3;
+    border-radius:3px;
+    padding:1px 7px;
+    white-space:nowrap;
+  }
+  .rule{margin:0 0 14px;}
+
+  /* ---------- columns ---------- */
+  .cols{display:flex;gap:26px;align-items:flex-start;}
+  .col{flex:1 1 0;min-width:0;}
+
+  h2{
+    font-size:15.5px;
+    color:var(--head);
+    margin:18px 0 9px;
+    font-weight:700;
+    letter-spacing:-.1px;
+    padding-bottom:6px;
+    border-bottom:1px solid #eef2f7;
+  }
+  .col > h2:first-child{margin-top:0;}
+  p{
+    margin:0 0 10px;
+    font-size:12.6px;
+    line-height:1.62;
+  }
+  b,strong{color:var(--ink-strong);font-weight:700;}
+  ol,ul{margin:0 0 10px;padding-left:20px;}
+  li{
+    font-size:12.6px;
+    line-height:1.6;
+    margin-bottom:5px;
+  }
+
+  .ph{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:11.3px;
+    background:var(--ph-bg);
+    color:var(--ph-fg);
+    border-radius:3px;
+    padding:0 3px;
+  }
+  code{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:11.3px;
+    color:#2f5f8a;
+  }
+
+  /* ---------- tables ---------- */
+  table{
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+    margin:2px 0 12px;
+    border:1px solid #d9e2ee;
+    border-radius:6px;
+    overflow:hidden;
+  }
+  thead th{
+    background:linear-gradient(#eaf2fd,#e2ecfb);
+    color:var(--link);
+    font-size:11.8px;
+    font-weight:700;
+    text-align:left;
+    padding:7px 9px;
+    border-bottom:1px solid #d9e2ee;
+    white-space:nowrap;
+  }
+  tbody td{
+    font-size:11.8px;
+    line-height:1.5;
+    color:var(--ink);
+    padding:7px 9px;
+    border-bottom:1px solid #e7edf5;
+    vertical-align:top;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:nth-child(even) td{background:#fbfcfe;}
+  tbody td:first-child{color:var(--ink-strong);}
+  td .mono{font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:11px;color:#2f7d43;}
+  td .role{font-weight:700;color:var(--ink-strong);font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:11.4px;}
+
+  /* ---------- code blocks ---------- */
+  pre{
+    background:var(--code-bg);
+    border-left:3px solid #4285f4;
+    border-radius:4px;
+    padding:10px 11px;
+    margin:4px 0 12px;
+    overflow-x:auto;
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+    font-size:10.9px;
+    line-height:1.62;
+    color:var(--code-fg);
+    white-space:pre;
+  }
+  pre .c{color:var(--comment);}
+  pre .k{color:#2f6fd0;}
+  pre .hl{background:var(--ph-bg);border-radius:3px;}
+
+  /* ---------- footer ---------- */
+  .footer{
+    margin-top:16px;
+    background:#e9f1fd;
+    border:1px solid #d5e3f7;
+    border-radius:8px;
+    padding:9px 16px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    font-size:13px;
+    color:#274d78;
+  }
+  .footer .logo{width:30px;height:30px;flex:0 0 30px;}
+  .footer b{color:#1b3a5c;}
+
+  /* ---------- page 2 additions ---------- */
+  .page + .page{margin-top:24px;}
+  .golden{
+    background:#eaf6ee;
+    border:1px solid #cde7d5;
+    border-radius:8px;
+    padding:12px 14px;
+    margin-top:16px;
+    font-size:12.6px;
+    line-height:1.62;
+    color:#4a5a51;
+  }
+  .golden b{color:#2a6b40;}
+  .lead{margin-bottom:12px;}
+
+  @media (max-width:820px){
+    .cols{flex-direction:column;}
+    .page{padding:20px;}
+  }
+  @media print{
+    body{background:#fff;padding:0;}
+    .page{width:auto;box-shadow:none;border-radius:0;padding:18px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#4285F4"/>
+          <stop offset="45%" stop-color="#9b72cb"/>
+          <stop offset="100%" stop-color="#d96570"/>
+        </linearGradient>
+        <linearGradient id="g2" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f0a03c"/>
+          <stop offset="100%" stop-color="#e05b5b"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 3c1.6 8.6 5.4 13.6 13.4 16.6C29 22.6 25.2 27.6 24 36c-1.2-8.4-5-13.4-13.4-16.4C18.6 16.6 22.4 11.6 24 3z" fill="url(#g1)"/>
+      <path d="M34 30c.8 4.3 2.7 6.8 6.7 8.3-4 1.5-5.9 4-6.7 8.2-.8-4.2-2.6-6.7-6.6-8.2 4-1.5 5.8-4 6.6-8.3z" fill="url(#g2)"/>
+    </svg>
+    <div class="titles">
+      <div class="line1">
+        <h1>Gemini 4 Neon</h1>
+        <span class="chip">GEMINI.md</span>
+      </div>
+      <div class="subtitle">Agent team setup prompt for Google Antigravity</div>
+    </div>
+    <div class="pagebadge">Page 1/2</div>
+  </header>
+  <div class="rule"></div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT COLUMN ================= -->
+    <div class="col">
+
+      <h2>GEMINI.md: build your agent team with Gemini 4 Neon</h2>
+
+      <p>Save both pages as <code>GEMINI.md</code> in your repo root (or paste them into Google Antigravity) and say <b>"Follow GEMINI.md."</b> Fill the <span class="ph">[BRACKETED]</span> parts, or leave them and the agent will ask. Neon plans and judges, Hydrogen workers build in their own lanes, a verifier on a different model checks every claim, and you talk to one coordinator.</p>
+
+      <h2>1. Your role and goal</h2>
+
+      <p>You are the team architect for <span class="ph">[PROJECT NAME]</span>: planner, coordinator and reviewer. The repo is <span class="ph">[REPO PATH]</span>, the stack is <span class="ph">[STACK, e.g. TypeScript + Postgres]</span>, and I run Antigravity on <span class="ph">[AI Pro / AI Ultra / Gemini API key / Enterprise]</span>.</p>
+
+      <p><b>The job:</b> read the repo, design the smallest team that ships the goal, write the files in section 6, run a read-only swarm first, then the writing swarm, and hand me one verified summary.</p>
+
+      <p><b>"Done" means:</b> the commands in <span class="ph">[DONE COMMANDS, e.g. npm test &amp;&amp; npm run typecheck]</span> pass, a verifier on another model has signed off, and every claim has a file path, a 1-based line number or a command output behind it.</p>
+
+      <p><b>Work like this:</b> ask section 2, map the repo, propose the team, wait for my "yes", then write files and launch. Never install, push, deploy, delete or spend money without my written yes.</p>
+
+      <h2>2. Ask me these first (one message, numbered)</h2>
+
+      <ol>
+        <li>The goal in one sentence, and who uses the result.</li>
+        <li>What must never break (paths, APIs, data).</li>
+        <li>Which commands prove it works (tests, typecheck, build, lint).</li>
+        <li>My plan and quota: AI Pro, Ultra, API key or Enterprise.</li>
+        <li>Which folders are off-limits to every agent.</li>
+        <li>Any MCP servers or plugins you may use (GitHub, Cloud Run, DBs).</li>
+        <li>Deadline: one sitting, a day, or a multi-day project.</li>
+        <li>Where you report: the coordinator chat only, or also a file.</li>
+      </ol>
+
+      <p>Give your recommended answer under each question. <b>Don't edit, install or run anything until I've answered 1 to 4.</b></p>
+
+      <h2>3. Pick the right primitive first</h2>
+
+      <table>
+        <thead>
+          <tr><th>Task shape</th><th>Use</th><th>Why</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Small or tightly coupled edit</td>
+            <td>Single agent</td>
+            <td>Swarms add cost, no gain</td>
+          </tr>
+          <tr>
+            <td>Everyday feature work</td>
+            <td>Orchestrator</td>
+            <td>Neon plans, Hydrogen executes</td>
+          </tr>
+          <tr>
+            <td>One side task (research, browser)</td>
+            <td>Subagent</td>
+            <td>Clean context, reports back</td>
+          </tr>
+          <tr>
+            <td>Many files that split cleanly</td>
+            <td><span class="mono">/swarm</span></td>
+            <td>Named workers + verifier on a board</td>
+          </tr>
+          <tr>
+            <td>One hard bug or race</td>
+            <td><span class="mono">/boost</span></td>
+            <td>Implement, challenge, re-verify</td>
+          </tr>
+          <tr>
+            <td>Same steps on repeat</td>
+            <td><span class="mono">/run-workflow</span></td>
+            <td>Scripted parallel() and pipeline()</td>
+          </tr>
+          <tr>
+            <td>Hours to days, milestones</td>
+            <td><span class="mono">/teamwork</span></td>
+            <td>Sentinel + audit gates</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>Rule of thumb: <b>many files = swarm, one bug = boost, many days = teamwork, same thing on repeat = workflow, everything else = Orchestrator.</b> If my task is not a swarm, say which primitive fits and stop.</p>
+
+      <h2>4. The roster</h2>
+
+      <table>
+        <thead>
+          <tr><th>Role</th><th>Model</th><th>Job</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="role">@coordinator</span></td>
+            <td>Orchestrator: Neon High plans, Hydrogen executes</td>
+            <td>Splits, briefs, judges, reports. Never edits code.</td>
+          </tr>
+          <tr>
+            <td><b>Workers</b></td>
+            <td>Gemini 4 Hydrogen</td>
+            <td>One lane each: edit, build, test.</td>
+          </tr>
+          <tr>
+            <td><span class="role">@verifier</span></td>
+            <td>Carbon, or Neon xhigh (a different model)</td>
+            <td>Reads diffs, reruns tests, rejects claims.</td>
+          </tr>
+          <tr>
+            <td><span class="role">@monitor</span></td>
+            <td>Added by /swarm</td>
+            <td>Posts only if every member goes quiet.</td>
+          </tr>
+          <tr>
+            <td><b>research</b></td>
+            <td>Built-in subagent</td>
+            <td>Read-only codebase exploration.</td>
+          </tr>
+          <tr>
+            <td><b>browser</b></td>
+            <td>Built-in subagent</td>
+            <td>UI checks, console errors, screenshots.</td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <!-- ================= RIGHT COLUMN ================= -->
+    <div class="col">
+
+      <p>2 to 5 workers. One <b>@verifier</b> per 2 to 4 workers. Name workers by job (<span class="ph">@api</span>, <span class="ph">@ui</span>, <span class="ph">@tests</span>), use a numbered pool (<span class="ph">@fix-1</span> to <span class="ph">@fix-4</span>) for similar work. Say the model of every member out loud.</p>
+
+      <h2>5. Map the repo before the team</h2>
+
+      <p>Read <code>GEMINI.md</code>, <code>AGENTS.md</code>, the tree and any failing output. Then give me:</p>
+
+      <ul>
+        <li><b>10-line map:</b> entry points, modules, tests, build.</li>
+        <li><b>3 riskiest files</b> with paths and 1-based line numbers.</li>
+        <li><b>Lanes:</b> folders that can change in parallel without touching each other. If two lanes share a file, merge them.</li>
+        <li><b>Sequential parts:</b> steps where each depends on the last. Those stay with one agent.</li>
+      </ul>
+
+      <h2>6. Files to write</h2>
+
+<pre><span class="c"># repo root</span>
+GEMINI.md            <span class="c"># this file: team rules</span>
+AGENTS.md            <span class="c"># commands, owners</span>
+.agents/
+  agents/
+    api-worker.md    <span class="c"># one file per role</span>
+    ui-worker.md
+    test-worker.md
+    verifier.md
+  rules/never.md     <span class="c"># hard limits</span>
+  skills/&lt;name&gt;/SKILL.md
+  hooks.json         <span class="c"># PreToolUse / PostToolUse</span>
+  mcp_config.json    <span class="c"># project MCP servers</span></pre>
+
+      <p><b>AGENTS.md</b> holds: project in 3 lines, the exact commands, an ownership table (lane → paths), "done means", and a <b>NEVER</b> list. Keep it short and stable so every member starts from the same cached prefix.</p>
+
+      <h2>7. Agent file template</h2>
+
+<pre>---
+name: <span class="hl">[api-worker]</span>
+description: Owns <span class="hl">[src/api/**]</span>. Edits, builds
+  and tests only inside its lane.
+tools:
+  - view_file
+  - grep_search
+  - run_command
+  - replace_file_content
+model: inherit
+commandExecutionPolicy: sandbox
+skills:
+  - skills/<span class="hl">[lane-checklist]</span>
+---
+You own <span class="hl">[src/api/**]</span>. Never touch <span class="hl">[src/ui/**]</span>.
+Done = <span class="hl">[npm test -- api]</span> passes. Post
+"@verifier [done]" with paths + line numbers.</pre>
+
+      <p><b>Copy tool names exactly:</b> a misspelled tool can hang a subagent. <code>model:</code> takes a tier (<code>inherit</code>, <code>flash</code>, <code>pro</code>), not a model ID. To put one member on Carbon or Neon, ask the coordinator in the <code>/swarm</code> prompt.</p>
+
+      <h2>8. The brief every worker gets</h2>
+
+<pre><span class="k">@coordinator</span> → <span class="k">@[worker]</span> <span class="k">@verifier</span>
+OWNS:          <span class="hl">[paths]</span>
+MUST NOT TOUCH: <span class="hl">[paths]</span>
+DONE MEANS:    <span class="hl">[command]</span> → <span class="hl">[expected result]</span>
+REPORT:        "@verifier [done]" + repo-relative
+               paths + 1-based line numbers
+BLOCKED?       ask on the board, never guess</pre>
+
+      <p>Briefs are public on the board. Workers never message each other privately. Every handoff, question and test result goes on the board with <b>@name</b>, <b>@group</b> or <b>@all</b>.</p>
+
+      <h2>9. Thinking levels</h2>
+
+      <table>
+        <thead>
+          <tr><th>Level</th><th>Use for</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Low</td><td>Quick interactive edits</td></tr>
+          <tr><td>Medium</td><td>Fast back-and-forth inside a loop</td></tr>
+          <tr><td>High (default)</td><td>Planning, coding, reviews: start here</td></tr>
+          <tr><td>Extra High</td><td>Architecture, one deep bug, the verifier</td></tr>
+        </tbody>
+      </table>
+
+      <p>Orchestrator runs a fixed reasoning setup, so effort overrides don't apply there. On the API, never send <code>thinking_budget</code> to Neon: it returns HTTP 400. Use <code>thinking_level</code>.</p>
+
+    </div>
+  </div>
+
+  <div class="footer">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#4285F4"/>
+          <stop offset="45%" stop-color="#9b72cb"/>
+          <stop offset="100%" stop-color="#d96570"/>
+        </linearGradient>
+        <linearGradient id="g4" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f0a03c"/>
+          <stop offset="100%" stop-color="#e05b5b"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 3c1.6 8.6 5.4 13.6 13.4 16.6C29 22.6 25.2 27.6 24 36c-1.2-8.4-5-13.4-13.4-16.4C18.6 16.6 22.4 11.6 24 3z" fill="url(#g3)"/>
+      <path d="M34 30c.8 4.3 2.7 6.8 6.7 8.3-4 1.5-5.9 4-6.7 8.2-.8-4.2-2.6-6.7-6.6-8.2 4-1.5 5.8-4 6.6-8.3z" fill="url(#g4)"/>
+    </svg>
+    <div>Save both pages as <b>GEMINI.md</b>, open Antigravity and say: <b>"Follow GEMINI.md."</b></div>
+  </div>
+
+</div>
+
+<!-- ============================ PAGE 2 ============================ -->
+<div class="page">
+
+  <header>
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#4285F4"/>
+          <stop offset="45%" stop-color="#9b72cb"/>
+          <stop offset="100%" stop-color="#d96570"/>
+        </linearGradient>
+        <linearGradient id="g6" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f0a03c"/>
+          <stop offset="100%" stop-color="#e05b5b"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 3c1.6 8.6 5.4 13.6 13.4 16.6C29 22.6 25.2 27.6 24 36c-1.2-8.4-5-13.4-13.4-16.4C18.6 16.6 22.4 11.6 24 3z" fill="url(#g5)"/>
+      <path d="M34 30c.8 4.3 2.7 6.8 6.7 8.3-4 1.5-5.9 4-6.7 8.2-.8-4.2-2.6-6.7-6.6-8.2 4-1.5 5.8-4 6.6-8.3z" fill="url(#g6)"/>
+    </svg>
+    <div class="titles">
+      <div class="line1">
+        <h1>Gemini 4 Neon</h1>
+        <span class="chip">GEMINI.md</span>
+      </div>
+      <div class="subtitle">Agent team setup prompt for Google Antigravity</div>
+    </div>
+    <div class="pagebadge">Page 2/2</div>
+  </header>
+  <div class="rule"></div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT COLUMN ================= -->
+    <div class="col">
+
+      <h2>10. Swarm 1: read-only map</h2>
+
+      <p>Launch this first. Nobody edits, everybody reads.</p>
+
+<pre><span class="k">/swarm</span> map <span class="hl">[REPO]</span> for <span class="hl">[GOAL]</span>. Read-only:
+no edits, no installs.
+<span class="k">@map-api</span>   reads <span class="hl">[src/api/**]</span>
+<span class="k">@map-ui</span>    reads <span class="hl">[src/ui/**]</span>
+<span class="k">@map-tests</span> reads <span class="hl">[tests/**]</span> + runs
+           <span class="hl">[TEST COMMAND]</span> once
+Each posts: 5 facts with paths + 1-based
+lines, 3 risks, files its lane would touch.
+<span class="k">@verifier</span> spot-checks 3 claims per worker.
+<span class="c"># output: lanes, overlaps, sequential steps</span></pre>
+
+      <p>If two map reports touch the same file, those lanes merge before swarm 2.</p>
+
+      <h2>11. Swarm 2: build</h2>
+
+<pre><span class="k">/swarm</span> ship <span class="hl">[GOAL]</span> using AGENTS.md.
+Workers: <span class="k">@api</span> <span class="k">@ui</span> <span class="k">@tests</span>, one lane each.
+Run the verifier on a different model
+than the workers.
+<span class="k">@tests</span> writes failing tests first, then
+the workers make them pass without
+deleting or weakening assertions.
+Done = <span class="hl">[DONE COMMANDS]</span> green
++ <span class="k">@verifier</span> [approved] on every lane.</pre>
+
+      <h2>12. Verifier rules (verifier.md)</h2>
+
+      <ul>
+        <li>Open every cited file at the cited line. No path, no pass.</li>
+        <li>Rerun the lane's command and paste the last 20 lines.</li>
+        <li>Reject any "works now" that has no command output.</li>
+        <li>Reject skipped tests, deleted assertions, new <code>any</code>, silenced lint.</li>
+        <li>Report to the author worker on the board, not privately.</li>
+        <li>After 2 reject rounds on one lane, stop and ask <b>@coordinator</b>.</li>
+      </ul>
+
+      <h2>13. Board rules</h2>
+
+      <ul>
+        <li>One post per milestone: <span class="ph">[started]</span>, <span class="ph">[blocked]</span>, <span class="ph">[done]</span>, <span class="ph">[approved]</span>.</li>
+        <li>Mention <span class="ph">@name</span> to wake a member. Idle members wait at zero tokens.</li>
+        <li><span class="ph">@all</span> only for a change to AGENTS.md or the plan.</li>
+        <li>The coordinator never writes code. It splits, briefs, judges.</li>
+        <li><b>@monitor</b> posts only if every member goes quiet before done.</li>
+      </ul>
+
+      <h2>14. Watch and steer</h2>
+
+      <table>
+        <thead>
+          <tr><th>Where</th><th>What you see</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Board</td><td>Every post, briefs, verdicts. Search, filters, Follow.</td></tr>
+          <tr><td>Members</td><td>Active, standing by, retired, with model ID.</td></tr>
+          <tr><td>Graph</td><td>Who mentioned whom. Replay the run.</td></tr>
+          <tr><td>CLI</td><td><span class="mono">/swarm board</span> or <code>Alt+S</code>, approvals <code>Alt+J</code></td></tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <!-- ================= RIGHT COLUMN ================= -->
+    <div class="col">
+
+      <p class="lead">Talk to the coordinator by default. Message one worker from Members only to unblock it. A waiting worker can move to another model and keep its context. Removing a worker is permanent.</p>
+
+      <h2>15. Cost and quota</h2>
+
+      <table>
+        <thead>
+          <tr><th>Model</th><th>Role</th><th>$ / 1M in · out</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Gemini 4 Neon</td><td>Planner, judge</td><td>$3 · $15</td></tr>
+          <tr><td>Gemini 4 Hydrogen</td><td>Workers</td><td>$1.50 · $7.50</td></tr>
+          <tr><td>Gemini 4 Carbon</td><td>Verifier</td><td>$4 · $20</td></tr>
+        </tbody>
+      </table>
+
+      <p>Every worker is its own agent, so a swarm burns quota much faster than one chat. Keep 2 to 5 workers, retire finished ones, and keep AGENTS.md stable for cache hits. Out of quota, members pause and do not restart by themselves: resume them by hand.</p>
+
+      <h2>16. NEVER (rules/never.md)</h2>
+
+<pre><span class="c"># every member, every lane</span>
+NEVER push, deploy, merge or tag
+NEVER install packages or edit lockfiles
+NEVER touch <span class="hl">[.env, secrets/, migrations/]</span>
+NEVER delete tests or weaken assertions
+NEVER edit outside your lane
+NEVER claim done without command output
+NEVER send thinking_budget to Neon</pre>
+
+      <h2>17. Your first hour</h2>
+
+      <ol>
+        <li>Answer section 2, approve the team.</li>
+        <li>Agent writes AGENTS.md and <code>.agents/</code>. Read them.</li>
+        <li>Run swarm 1. Merge overlapping lanes.</li>
+        <li>Run swarm 2 on one small goal first.</li>
+        <li>Read the verifier's verdicts, not the workers' posts.</li>
+      </ol>
+
+      <h2>18. Three more prompts</h2>
+
+<pre><span class="k">/boost</span> fix <span class="hl">[BUG]</span>. Reproduce it with a
+failing test first, implement, then
+challenge the fix and re-verify with <span class="hl">[TEST
+COMMAND]</span>.</pre>
+
+<pre><span class="k">/swarm</span> review PR <span class="hl">[#]</span>: <span class="k">@sec</span> <span class="k">@perf</span> <span class="k">@tests</span>
+read-only, one lens each. <span class="k">@verifier</span> drops
+any finding without path + line.</pre>
+
+<pre><span class="k">/teamwork</span> <span class="hl">[MULTI-DAY GOAL]</span>. Milestones of
+one day max, an audit gate after each, my
+yes before the next milestone.</pre>
+
+      <div class="golden"><b>Golden rules:</b> many files = swarm, one bug = /boost. One lane per worker. A verifier on another model. No path and line, no claim. Your yes before anything leaves the repo.</div>
+
+    </div>
+  </div>
+
+  <div class="footer">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="g7" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#4285F4"/>
+          <stop offset="45%" stop-color="#9b72cb"/>
+          <stop offset="100%" stop-color="#d96570"/>
+        </linearGradient>
+        <linearGradient id="g8" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f0a03c"/>
+          <stop offset="100%" stop-color="#e05b5b"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 3c1.6 8.6 5.4 13.6 13.4 16.6C29 22.6 25.2 27.6 24 36c-1.2-8.4-5-13.4-13.4-16.4C18.6 16.6 22.4 11.6 24 3z" fill="url(#g7)"/>
+      <path d="M34 30c.8 4.3 2.7 6.8 6.7 8.3-4 1.5-5.9 4-6.7 8.2-.8-4.2-2.6-6.7-6.6-8.2 4-1.5 5.8-4 6.6-8.3z" fill="url(#g8)"/>
+    </svg>
+    <div>Save both pages as <b>GEMINI.md</b>, open Antigravity and say: <b>"Follow GEMINI.md."</b></div>
+  </div>
+
+</div>
+</body>
+</html>
