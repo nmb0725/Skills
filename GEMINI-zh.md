@@ -2,7 +2,7 @@
 
 > 原文：Gemini 4 Neon — GEMINI.md · Agent team setup prompt for Google Antigravity
 
-把这两页保存为 `GEMINI.md`，放在仓库根目录（或者直接粘贴进 Google Antigravity），然后说：**“遵循 GEMINI.md。”** 把 `[方括号]` 里的内容填好，或者留空、让 agent 来问你。Neon 负责规划和判定，Hydrogen worker 各自在自己的 lane（车道）里构建，由另一个模型上的 verifier 校验每一个声明，而你只需要和一个 coordinator 对话。
+将本文件保存为 `GEMINI.md`，放在仓库根目录（或者直接粘贴进 Google Antigravity），然后说：**“遵循 GEMINI.md。”** 把 `[方括号]` 里的内容填好，或者留空、让 agent 来问你。Neon 负责规划和判定，Hydrogen worker 各自在自己的 lane（车道）里构建，由另一个模型上的 verifier 校验每一个声明，而你只需要和一个 coordinator 对话。
 
 ## 1. 你的角色与目标
 
@@ -36,7 +36,7 @@
 | 一个附带任务（调研、浏览器） | Subagent | 上下文干净，能回报结果 |
 | 许多文件且可清晰拆分 | `/swarm` | 具名 worker + 看板上的 verifier |
 | 一个棘手的 bug 或竞态 | `/boost` | 实现、质疑、再验证 |
-| 相同步骤反复执行 | `/run-workflow` | 脚本化的 `parallel()` 与 `pipeline()` |
+| 相同步骤反复执行 | `run_workflow` | 脚本化的 `parallel()` 与 `pipeline()` |
 | 需要数天、有里程碑 | `/teamwork` | Sentinel + 审计关卡 |
 
 经验法则：**多文件 = swarm，单个 bug = boost，多天 = teamwork，重复同样的事 = workflow，其余情况 = Orchestrator。** 如果我的任务不属于 swarm，请指出哪种原语更合适，然后停下。
@@ -91,10 +91,10 @@ name: [api-worker]
 description: Owns [src/api/**]. Edits, builds
   and tests only inside its lane.
 tools:
-  - view_file
-  - grep_search
+  - read_file
+  - edit_file
+  - write_file
   - run_command
-  - replace_file_content
 model: inherit
 commandExecutionPolicy: sandbox
 skills:
@@ -105,7 +105,7 @@ Done = [npm test -- api] passes. Post
 "@verifier [done]" with paths + line numbers.
 ```
 
-**工具名必须一字不差地复制：** 拼错一个工具名就可能让 subagent 卡死。`model:` 接收的是档位（`inherit`、`flash`、`pro`），而不是模型 ID。若要把某个成员放到 Carbon 或 Neon 上，请在 `/swarm` 的提示词里告诉 coordinator。
+**工具名必须一字不差地复制：** 拼错一个工具名就可能让 subagent 卡死。`model:` 接收的是档位（`inherit`、`flash_lite`、`flash`、`pro`），而不是模型 ID。若要把某个成员放到 Carbon 或 Neon 上，请在 `/swarm` 的提示词里告诉 coordinator。
 
 ## 8. 每个 worker 都会收到的简报
 
@@ -155,12 +155,11 @@ lines, 3 risks, files its lane would touch.
 
 ```
 /swarm ship [GOAL] using AGENTS.md.
-Workers: @api @ui @tests, one lane each.
-Run the verifier on a different model
-than the workers.
-@tests writes failing tests first, then
-the workers make them pass without
-deleting or weakening assertions.
+Workers: @api @ui @tests (workspace: "share"),
+one lane each; verifier on another model.
+@tests posts failing tests first, then
+@coordinator wakes @api & @ui to pass
+them without deleting/weakening assertions.
 Done = [DONE COMMANDS] green
 + @verifier [approved] on every lane.
 ```
@@ -213,7 +212,7 @@ NEVER touch [.env, secrets/, migrations/]
 NEVER delete tests or weaken assertions
 NEVER edit outside your lane
 NEVER claim done without command output
-NEVER send thinking_budget to Neon
+NEVER bypass sandbox or approval gates
 ```
 
 ## 17. 你的第一个小时
@@ -249,4 +248,4 @@ yes before the next milestone.
 
 ---
 
-把这两页都保存为 `GEMINI.md`，打开 Antigravity 并说：**“Follow GEMINI.md.”**
+将本文件保存为 `GEMINI.md`，打开 Antigravity 并说：**“Follow GEMINI.md.”**

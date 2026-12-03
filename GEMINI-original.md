@@ -2,7 +2,7 @@
 
 > Gemini 4 Neon — GEMINI.md · Agent team setup prompt for Google Antigravity
 
-Save both pages as `GEMINI.md` in your repo root (or paste them into Google Antigravity) and say **"Follow GEMINI.md."** Fill the `[BRACKETED]` parts, or leave them and the agent will ask. Neon plans and judges, Hydrogen workers build in their own lanes, a verifier on a different model checks every claim, and you talk to one coordinator.
+Save this file as `GEMINI.md` in your repo root (or paste it into Google Antigravity) and say **"Follow GEMINI.md."** Fill the `[BRACKETED]` parts, or leave them and the agent will ask. Neon plans and judges, Hydrogen workers build in their own lanes, a verifier on a different model checks every claim, and you talk to one coordinator.
 
 ## 1. Your role and goal
 
@@ -36,7 +36,7 @@ Give your recommended answer under each question. **Don't edit, install or run a
 | One side task (research, browser) | Subagent | Clean context, reports back |
 | Many files that split cleanly | `/swarm` | Named workers + verifier on a board |
 | One hard bug or race | `/boost` | Implement, challenge, re-verify |
-| Same steps on repeat | `/run-workflow` | Scripted `parallel()` and `pipeline()` |
+| Same steps on repeat | `run_workflow` | Scripted `parallel()` and `pipeline()` |
 | Hours to days, milestones | `/teamwork` | Sentinel + audit gates |
 
 Rule of thumb: **many files = swarm, one bug = boost, many days = teamwork, same thing on repeat = workflow, everything else = Orchestrator.** If my task is not a swarm, say which primitive fits and stop.
@@ -91,10 +91,10 @@ name: [api-worker]
 description: Owns [src/api/**]. Edits, builds
   and tests only inside its lane.
 tools:
-  - view_file
-  - grep_search
+  - read_file
+  - edit_file
+  - write_file
   - run_command
-  - replace_file_content
 model: inherit
 commandExecutionPolicy: sandbox
 skills:
@@ -105,7 +105,7 @@ Done = [npm test -- api] passes. Post
 "@verifier [done]" with paths + line numbers.
 ```
 
-**Copy tool names exactly:** a misspelled tool can hang a subagent. `model:` takes a tier (`inherit`, `flash`, `pro`), not a model ID. To put one member on Carbon or Neon, ask the coordinator in the `/swarm` prompt.
+**Copy tool names exactly:** a misspelled tool can hang a subagent. `model:` takes a tier (`inherit`, `flash_lite`, `flash`, `pro`), not a model ID. To put one member on Carbon or Neon, ask the coordinator in the `/swarm` prompt.
 
 ## 8. The brief every worker gets
 
@@ -155,12 +155,11 @@ If two map reports touch the same file, those lanes merge before swarm 2.
 
 ```
 /swarm ship [GOAL] using AGENTS.md.
-Workers: @api @ui @tests, one lane each.
-Run the verifier on a different model
-than the workers.
-@tests writes failing tests first, then
-the workers make them pass without
-deleting or weakening assertions.
+Workers: @api @ui @tests (workspace: "share"),
+one lane each; verifier on another model.
+@tests posts failing tests first, then
+@coordinator wakes @api & @ui to pass
+them without deleting/weakening assertions.
 Done = [DONE COMMANDS] green
 + @verifier [approved] on every lane.
 ```
@@ -213,7 +212,7 @@ NEVER touch [.env, secrets/, migrations/]
 NEVER delete tests or weaken assertions
 NEVER edit outside your lane
 NEVER claim done without command output
-NEVER send thinking_budget to Neon
+NEVER bypass sandbox or approval gates
 ```
 
 ## 17. Your first hour
@@ -249,4 +248,4 @@ yes before the next milestone.
 
 ---
 
-Save both pages as `GEMINI.md`, open Antigravity and say: **"Follow GEMINI.md."**
+Save this file as `GEMINI.md`, open Antigravity and say: **"Follow GEMINI.md."**

@@ -250,7 +250,7 @@
 
       <h2>GEMINI.md: build your agent team with Gemini 4 Neon</h2>
 
-      <p>Save both pages as <code>GEMINI.md</code> in your repo root (or paste them into Google Antigravity) and say <b>"Follow GEMINI.md."</b> Fill the <span class="ph">[BRACKETED]</span> parts, or leave them and the agent will ask. Neon plans and judges, Hydrogen workers build in their own lanes, a verifier on a different model checks every claim, and you talk to one coordinator.</p>
+      <p>Save as <code>GEMINI.md</code> in your repo root (or paste it into Google Antigravity) and say <b>"Follow GEMINI.md."</b> Fill the <span class="ph">[BRACKETED]</span> parts, or leave them and the agent will ask. Neon plans and judges, Hydrogen workers build in their own lanes, a verifier on a different model checks every claim, and you talk to one coordinator.</p>
 
       <h2>1. Your role and goal</h2>
 
@@ -311,7 +311,7 @@
           </tr>
           <tr>
             <td>Same steps on repeat</td>
-            <td><span class="mono">/run-workflow</span></td>
+            <td><span class="mono">run_workflow</span></td>
             <td>Scripted parallel() and pipeline()</td>
           </tr>
           <tr>
@@ -407,10 +407,10 @@ name: <span class="hl">[api-worker]</span>
 description: Owns <span class="hl">[src/api/**]</span>. Edits, builds
   and tests only inside its lane.
 tools:
-  - view_file
-  - grep_search
+  - read_file
+  - edit_file
+  - write_file
   - run_command
-  - replace_file_content
 model: inherit
 commandExecutionPolicy: sandbox
 skills:
@@ -420,7 +420,7 @@ You own <span class="hl">[src/api/**]</span>. Never touch <span class="hl">[src/
 Done = <span class="hl">[npm test -- api]</span> passes. Post
 "@verifier [done]" with paths + line numbers.</pre>
 
-      <p><b>Copy tool names exactly:</b> a misspelled tool can hang a subagent. <code>model:</code> takes a tier (<code>inherit</code>, <code>flash</code>, <code>pro</code>), not a model ID. To put one member on Carbon or Neon, ask the coordinator in the <code>/swarm</code> prompt.</p>
+      <p><b>Copy tool names exactly:</b> a misspelled tool can hang a subagent. <code>model:</code> takes a tier (<code>inherit</code>, <code>flash_lite</code>, <code>flash</code>, <code>pro</code>), not a model ID. To put one member on Carbon or Neon, ask the coordinator in the <code>/swarm</code> prompt.</p>
 
       <h2>8. The brief every worker gets</h2>
 
@@ -469,7 +469,7 @@ BLOCKED?       ask on the board, never guess</pre>
       <path d="M24 3c1.6 8.6 5.4 13.6 13.4 16.6C29 22.6 25.2 27.6 24 36c-1.2-8.4-5-13.4-13.4-16.4C18.6 16.6 22.4 11.6 24 3z" fill="url(#g3)"/>
       <path d="M34 30c.8 4.3 2.7 6.8 6.7 8.3-4 1.5-5.9 4-6.7 8.2-.8-4.2-2.6-6.7-6.6-8.2 4-1.5 5.8-4 6.6-8.3z" fill="url(#g4)"/>
     </svg>
-    <div>Save both pages as <b>GEMINI.md</b>, open Antigravity and say: <b>"Follow GEMINI.md."</b></div>
+    <div>Save as <b>GEMINI.md</b>, open Antigravity and say: <b>"Follow GEMINI.md."</b></div>
   </div>
 
 </div>
@@ -529,12 +529,11 @@ lines, 3 risks, files its lane would touch.
       <h2>11. Swarm 2: build</h2>
 
 <pre><span class="k">/swarm</span> ship <span class="hl">[GOAL]</span> using AGENTS.md.
-Workers: <span class="k">@api</span> <span class="k">@ui</span> <span class="k">@tests</span>, one lane each.
-Run the verifier on a different model
-than the workers.
-<span class="k">@tests</span> writes failing tests first, then
-the workers make them pass without
-deleting or weakening assertions.
+Workers: <span class="k">@api</span> <span class="k">@ui</span> <span class="k">@tests</span> (workspace: "share")
+one lane each; verifier on another model.
+<span class="k">@tests</span> posts failing tests first, then
+<span class="k">@coordinator</span> wakes <span class="k">@api</span> &amp; <span class="k">@ui</span> to pass
+them without deleting/weakening assertions.
 Done = <span class="hl">[DONE COMMANDS]</span> green
 + <span class="k">@verifier</span> [approved] on every lane.</pre>
 
@@ -604,7 +603,7 @@ NEVER touch <span class="hl">[.env, secrets/, migrations/]</span>
 NEVER delete tests or weaken assertions
 NEVER edit outside your lane
 NEVER claim done without command output
-NEVER send thinking_budget to Neon</pre>
+NEVER bypass sandbox or approval gates</pre>
 
       <h2>17. Your first hour</h2>
 
@@ -652,7 +651,7 @@ yes before the next milestone.</pre>
       <path d="M24 3c1.6 8.6 5.4 13.6 13.4 16.6C29 22.6 25.2 27.6 24 36c-1.2-8.4-5-13.4-13.4-16.4C18.6 16.6 22.4 11.6 24 3z" fill="url(#g7)"/>
       <path d="M34 30c.8 4.3 2.7 6.8 6.7 8.3-4 1.5-5.9 4-6.7 8.2-.8-4.2-2.6-6.7-6.6-8.2 4-1.5 5.8-4 6.6-8.3z" fill="url(#g8)"/>
     </svg>
-    <div>Save both pages as <b>GEMINI.md</b>, open Antigravity and say: <b>"Follow GEMINI.md."</b></div>
+    <div>Save as <b>GEMINI.md</b>, open Antigravity and say: <b>"Follow GEMINI.md."</b></div>
   </div>
 
 </div>
